@@ -4,7 +4,8 @@ import type {
   PayloadEditStep,
   PayloadSubmission
 } from '../use-cases/edit-payload-step.ts'
-import { toEventState } from '../use-cases/event-state.ts'
+import { redriveOutcomeOf, toEventState } from '../use-cases/event-state.ts'
+import type { SettledOutcome } from '../use-cases/event-state.ts'
 import { isQueueAddress } from '../use-cases/list-bucket.use-case.ts'
 import { isUnanswered } from '../use-cases/gas-status.ts'
 import type { GasFailure } from '../use-cases/gas-status.ts'
@@ -23,8 +24,8 @@ import {
 import { toTone } from './catalogue-presentation.ts'
 import type { Tone } from './catalogue-presentation.ts'
 import { toUrlService } from './event-address.ts'
-import { toBanner, toToasts } from './event-banners.ts'
-import type { Banner, EventNotice, Toast } from './event-banners.ts'
+import { purgedToast, toBanner, toToasts } from './event-banners.ts'
+import type { BannerText, EventNotice, Toast } from './event-banners.ts'
 import { serviceNames, timeOf, toSelfHref } from './event-context.ts'
 import type { EventContext, EventTab } from './event-context.ts'
 import { toPurgeDialog, toRedriveDialog } from './event-dialogs.ts'
@@ -37,6 +38,8 @@ import { toFacts } from './event-facts.ts'
 import type { Fact } from './event-facts.ts'
 import { toHistory } from './event-history.ts'
 import type { HistoryItem } from './event-history.ts'
+import { deliveredToast, toFailedAgain, toWatch } from './event-watch.ts'
+import type { WatchModel } from './event-watch.ts'
 import { toEventHref } from './event-formats.ts'
 import {
   eventsPresentationId,
@@ -158,7 +161,11 @@ interface EventPageModel {
   eventId: string
   purgeHref: string | null
   redriveHref: string | null
-  banner: (Banner & { redriveHref: string | null }) | null
+  banner: (BannerText & { redriveHref: string | null }) | null
+  /** Only on the page a redrive returned, which checks for its result. */
+  watch: WatchModel | null
+  /** Only on a result: what the redrive came to. */
+  outcome: SettledOutcome | null
   toasts: Toast[]
   tab: EventTab
   tabs: EventTabItem[]
@@ -223,7 +230,6 @@ const deletionDayOf = ({ event, times }: EventContext): string | null =>
 const toBannerModel = (context: EventContext, notice: EventNotice | null) => {
   const banner = toBanner(notice, {
     service: context.service,
-    allowed: context.allowed,
     deletionDay: deletionDayOf(context),
     purgeIsFinal: context.event.purgeIsFinal === true,
     canRedrive: context.state.redrivable
@@ -295,6 +301,7 @@ const toFound = (input: EventPageInput, event: EventDetail): EventPageModel => {
   const payload = toPayload(context, input)
   /** Purge and Redrive act on the stored payload, so they wait while it's edited. */
   const viewing = payload.mode === 'view'
+  const banner = toBannerModel(context, notice)
 
   return {
     pageTitle: `${event.eventType} – ${context.service} event`,
@@ -312,7 +319,9 @@ const toFound = (input: EventPageInput, event: EventDetail): EventPageModel => {
       viewing && context.state.redrivable,
       'redrive'
     ),
-    banner: toBannerModel(context, notice),
+    banner,
+    watch: banner?.busy ? toWatch(context, banner) : null,
+    outcome: null,
     toasts: toToasts(notice),
     tab: context.tab,
     tabs: toTabs(context, history.length),
@@ -386,6 +395,8 @@ const toMissing = (input: EventPageInput): EventPageModel => {
     purgeHref: null,
     redriveHref: null,
     banner: null,
+    watch: null,
+    outcome: null,
     toasts: [],
     tab: 'overview',
     tabs: [],
@@ -401,6 +412,38 @@ export const toEventPage = (input: EventPageInput): EventPageModel =>
   input.result.event === null
     ? toMissing(input)
     : toFound(input, input.result.event)
+
+const resultToasts: Partial<Record<SettledOutcome, Toast[]>> = {
+  delivered: [deliveredToast],
+  purged: [purgedToast]
+}
+
+/**
+ * A settled redrive's result, for the page that was checking for it: the
+ * event as it is now, with Failed again in the banner, or a toast for one
+ * delivered or purged; null while it is on its way. Nothing is taken from
+ * the session.
+ */
+export const toEventResult = (
+  input: Omit<EventPageInput, 'notice' | 'form' | 'edit' | 'held' | 'kept'>
+): EventPageModel | null => {
+  const { event } = input.result
+  const outcome = event && redriveOutcomeOf(event.status)
+
+  if (event === null || outcome === null) {
+    return null
+  }
+
+  return {
+    ...toEventPage(input),
+    banner:
+      outcome === 'failed'
+        ? { ...toFailedAgain(event), redriveHref: null }
+        : null,
+    outcome,
+    toasts: resultToasts[outcome] ?? []
+  }
+}
 
 const missingCodes: Record<MissingEvent['state'], number> = {
   'not-found': statusCodes.notFound,

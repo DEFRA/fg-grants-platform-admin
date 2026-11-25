@@ -102,6 +102,7 @@ describe('toHistory', () => {
         stack: 'Error: boom\n    at x (/a.js:1:1)'
       })
     ).toEqual({
+      id: 'history-1',
       icon: 'x',
       tone: 'danger',
       title: null,
@@ -163,6 +164,14 @@ describe('toHistory', () => {
 
   test('no time: no meta', () => {
     expect(one({ kind: 'dead-lettered', at: null }).at).toBeNull()
+  })
+
+  test('ids count from the oldest, so they hold as newer entries arrive', () => {
+    expect(
+      historyFor({ kind: 'delivered', at }, { kind: 'received', at }).map(
+        ({ id }) => id
+      )
+    ).toEqual(['history-2', 'history-1'])
   })
 
   test('a kind this page doesn’t know yet is left out, and the rest still shown', () => {
