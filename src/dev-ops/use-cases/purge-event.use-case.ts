@@ -93,7 +93,7 @@ const toWarning = (result: PurgeResult, error: unknown): string =>
     ? `rejected with ${toGasStatusCode(error)}`
     : result.outcome
 
-/** `actor` goes to the backend on `x-actor`, so `lastPurge` names a person. */
+/** `actor` goes to the backend on `x-actor`, so the purge's history entry names a person. */
 export const purgeEventUseCase = async (
   key: EventKey,
   reason: PurgeReason,

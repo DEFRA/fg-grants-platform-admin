@@ -45,13 +45,11 @@ const edited = (
 })
 
 const current = {
-  id: key.id,
   status: 'DEAD_LETTER',
   statusLabel: 'Dead letter',
   payload: { data: {} },
   payloadRevision: 4,
-  attemptHistory: [],
-  lastRedrive: null
+  history: []
 } as unknown as EventDetail
 
 describe('saveEventPayloadUseCase', () => {
@@ -73,7 +71,7 @@ describe('saveEventPayloadUseCase', () => {
 
   test('a save that landed is answered, with the redrive GAS made after it', async () => {
     const saved = edited('saved', {
-      redrive: { outcome: 'redriven', status: null, failure: null }
+      redrive: { outcome: 'redriven', status: null }
     })
 
     vi.mocked(editPayloadUseCase).mockResolvedValue(saved)
