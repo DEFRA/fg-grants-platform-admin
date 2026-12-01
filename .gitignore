@@ -10,3 +10,8 @@ coverage
 .envrc
 tsconfig.tsbuildinfo
 .env
+
+# Key files
+*.pem
+*.key
+*.pfx
