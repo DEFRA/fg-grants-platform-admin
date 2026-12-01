@@ -553,6 +553,23 @@ describe('Purged', () => {
     )
     expect(by($, 'redrive-unchanged')).toHaveLength(0)
   })
+
+  test.each(['', '&confirm=redrive', '&edit=payload'])(
+    'for good: no Redrive or Edit, nor a dialog or editor the address asks for (%s)',
+    async (ask) => {
+      given({ ...purged(), purgeIsFinal: true })
+
+      const { $, statusCode } = await view(`${fromList}${ask}`)
+
+      expect(statusCode).toBe(statusCodes.ok)
+      expect(by($, 'event-redrive')).toHaveLength(0)
+      expect(by($, 'event-edit')).toHaveLength(0)
+      expect($('#redrive-dialog, #purge-dialog')).toHaveLength(0)
+      expect(by($, 'event-payload-editor')).toHaveLength(0)
+      expect(by($, 'event-payload')).toHaveLength(1)
+      expect(facts($).at(-1)?.[0]).toBe('Purged')
+    }
+  )
 })
 
 describe('the states without actions', () => {
@@ -884,6 +901,21 @@ describe('the purge dialog', () => {
       'gpa-btn-danger-solid'
     )
     expect(by($, 'purge-submit').is('[disabled]')).toBe(false)
+  })
+})
+
+describe('a dead letter whose purge will be final', () => {
+  test('the purge dialog promises no redrive; Redrive and Edit are offered until then', async () => {
+    given(detail({ purgeIsFinal: true }))
+
+    const { $ } = await view(`${fromList}&confirm=purge`)
+
+    expect(
+      flat(by($, 'purge-dialog').find('.gpa-text-default').first().text())
+    ).toBe('It stops being retried and is no longer a dead letter.')
+    expect(by($, 'event-redrive')).toHaveLength(1)
+    expect(by($, 'event-edit')).toHaveLength(1)
+    expect($('#redrive-dialog')).toHaveLength(1)
   })
 })
 

@@ -71,6 +71,11 @@ describe('canEditEvent', () => {
     ['a dead letter with a revision', event(), true],
     ['a purged one', event({ status: 'PURGED' }), true],
     [
+      'one whose purge is final',
+      event({ status: 'PURGED', purgeIsFinal: true }),
+      false
+    ],
+    [
       'one the service sends no revision for',
       event({ payloadRevision: null }),
       false

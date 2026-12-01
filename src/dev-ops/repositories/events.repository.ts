@@ -71,6 +71,8 @@ export interface EventDetail extends EventWithAttempts {
   expiresAt?: string | null
   /** Sent only on a dead letter the owning service is willing to purge, so its presence gates the Purge button. */
   purgeDeletionDate?: string | null
+  /** Sent only on an event that can't be redriven or edited once purged. */
+  purgeIsFinal?: true
   lastResubmissionDate: string | null
   lastRedrive: EventLastRedrive | null
   /** The one purge this row remembers, kept through a later redrive. */

@@ -5,6 +5,7 @@ const context: BannerContext = {
   service: 'CW',
   allowed: 5,
   deletionDay: '2 Feb 2027',
+  purgeIsFinal: false,
   canRedrive: true
 }
 
@@ -91,6 +92,19 @@ describe('toBanner', () => {
       })?.text
     ).toBe('It won’t be retried. You can still redrive it.')
   })
+
+  test.each(['2 Feb 2027', null])(
+    'purged for good, deleted on %s: no redrive promised',
+    (deletionDay) => {
+      expect(
+        toBanner(notice({ outcome: 'purged', action: 'purge' }), {
+          ...context,
+          deletionDay,
+          purgeIsFinal: true
+        })?.text
+      ).toBe('It won’t be retried.')
+    }
+  )
 
   test('saved: Redrive now only where it can be redriven', () => {
     const saved = notice({ outcome: 'saved', action: 'edit' })

@@ -1,4 +1,3 @@
-import type { EventDetail } from '../use-cases/get-event.use-case.ts'
 import { timeOf, toSelfHref } from './event-context.ts'
 import type { EventContext } from './event-context.ts'
 import { toEventHref } from './event-formats.ts'
@@ -45,6 +44,7 @@ export interface RedriveDialog extends DialogBase {
 }
 
 export interface PurgeDialog extends DialogBase {
+  /** The day it can be redriven until; null where its purge is final. */
   deletionDay: TimeText | null
   reasons: { value: string; text: string; checked: boolean }[]
   reasonError: string | null
@@ -125,7 +125,7 @@ const toReasons = (form: PurgeFormNotice | null) =>
 const reasonOf = (form: PurgeFormNotice | null) => form?.reasonCode ?? ''
 
 const deletionOf = ({ event, times }: EventContext) =>
-  timeOf((event as EventDetail).purgeDeletionDate, times, toDayTime)
+  event.purgeIsFinal ? null : timeOf(event.purgeDeletionDate, times, toDayTime)
 
 export const toPurgeDialog = (
   context: EventContext,
