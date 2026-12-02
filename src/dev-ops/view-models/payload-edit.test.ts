@@ -1,90 +1,96 @@
-import type { EventDetail } from '../use-cases/get-event.use-case.ts'
+import type {
+  EventDetail,
+  EventHistoryEntry
+} from '../use-cases/get-event.use-case.ts'
 import {
-  hasNoAttemptsSinceEdit,
-  isEditedSinceAttempts,
   isEditedSinceRedrive,
   toEditorState,
-  toReviewState,
-  toRows
+  toReviewState
 } from './payload-edit.ts'
-import { canEditEvent, toEventState } from '../use-cases/event-state.ts'
 
 const event = (overrides: Partial<EventDetail> = {}): EventDetail =>
   ({
     status: 'DEAD_LETTER',
-    payloadRevision: 1,
-    attemptHistory: [
-      {
-        at: '2026-10-13T10:00:00.000Z',
-        name: 'Error',
-        message: 'x',
-        stack: null
-      }
-    ],
-    lastRedrive: null,
-    lastEdit: null,
+    history: [],
     ...overrides
   }) as EventDetail
 
-const edit = { at: '2026-10-13T11:00:00.000Z', by: 'ada', note: 'n' }
+const edit: EventHistoryEntry = {
+  kind: 'payload-edited',
+  at: '2026-10-13T11:00:00.000Z',
+  by: 'ada',
+  note: 'n',
+  before: null,
+  after: null
+}
 
-describe('the edit and what has run since', () => {
-  test('an edit after the last attempt and with no redrive since: not retried, nothing run on it', () => {
-    const edited = event({ lastEdit: edit })
+const attempt: EventHistoryEntry = {
+  kind: 'attempt',
+  at: '2026-10-13T12:00:00.000Z',
+  number: 2,
+  name: 'Error',
+  message: 'x',
+  stack: null
+}
 
-    expect(isEditedSinceRedrive(edited)).toBe(true)
-    expect(isEditedSinceAttempts(edited)).toBe(true)
-    expect(hasNoAttemptsSinceEdit(edited)).toBe(true)
+describe('isEditedSinceRedrive', () => {
+  test('an edit with no redrive since: not retried', () => {
+    expect(isEditedSinceRedrive(event({ history: [edit, attempt] }))).toBe(true)
   })
 
   test('a redrive after the edit: retried', () => {
     const redriven = event({
-      lastEdit: edit,
-      lastRedrive: { at: '2026-10-13T11:05:00.000Z', by: 'ada' }
+      history: [
+        { kind: 'redriven', at: '2026-10-13T11:05:00.000Z', by: 'ada' },
+        edit
+      ]
     })
 
     expect(isEditedSinceRedrive(redriven)).toBe(false)
-    expect(hasNoAttemptsSinceEdit(redriven)).toBe(false)
   })
 
-  test('an attempt after the edit: the edit has been tried', () => {
-    expect(
-      isEditedSinceAttempts(
-        event({
-          lastEdit: edit,
-          attemptHistory: [
-            {
-              at: '2026-10-13T12:00:00.000Z',
-              name: 'Error',
-              message: 'x',
-              stack: null
-            }
-          ]
-        })
-      )
-    ).toBe(false)
-  })
-})
+  test('two redrives whose times run backwards: the edit is weighed against Grace’s, the last appended', () => {
+    const between = event({
+      history: [
+        { ...edit, at: '2026-10-13T11:05:00.075Z' },
+        { kind: 'redriven', at: '2026-10-13T11:05:00.050Z', by: 'Grace' },
+        { kind: 'redriven', at: '2026-10-13T11:05:00.100Z', by: 'Ada' }
+      ]
+    })
 
-describe('canEditEvent', () => {
-  test.each([
-    ['a dead letter with a revision', event(), true],
-    ['a purged one', event({ status: 'PURGED' }), true],
-    [
-      'one the service sends no revision for',
-      event({ payloadRevision: null }),
-      false
-    ],
-    ['a completed one', event({ status: 'COMPLETED' }), false]
-  ])('%s: %s', (_name, given, can) => {
-    expect(canEditEvent(given, toEventState(given))).toBe(can)
+    expect(isEditedSinceRedrive(between)).toBe(true)
+  })
+
+  test('an edit, then a redrive, appended with times running backwards: retried', () => {
+    const redriven = event({
+      history: [
+        { kind: 'redriven', at: '2026-10-13T11:05:00.050Z', by: 'Grace' },
+        { ...edit, at: '2026-10-13T11:05:00.075Z' },
+        { kind: 'redriven', at: '2026-10-13T11:05:00.100Z', by: 'Ada' }
+      ]
+    })
+
+    expect(isEditedSinceRedrive(redriven)).toBe(false)
+  })
+
+  test('no edit', () => {
+    expect(isEditedSinceRedrive(event({ history: [attempt] }))).toBe(false)
   })
 })
 
 describe('toEditorState', () => {
   test('two lines more than the text, up to 24', () => {
-    expect(toRows('{\n}')).toBe(4)
-    expect(toRows('x\n'.repeat(40))).toBe(24)
+    const rowsOf = (text: string) =>
+      toEditorState({
+        step: 'edit',
+        note: '',
+        text,
+        revision: 1,
+        problem: null
+      }).rows
+
+    expect(rowsOf('{\n}')).toBe(4)
+    expect(rowsOf('x\n'.repeat(40))).toBe(24)
   })
 
   test('JSON that can’t be read: where, and what to check', () => {
@@ -100,8 +106,35 @@ describe('toEditorState', () => {
         }
       }).error
     ).toBe(
-      'Couldn’t read the payload: expected a key (line 1, column 2). Check the JSON — a comma, quote or brace is missing.'
+      'Couldn’t read the payload: expected a key (line 1). Check for a missing comma, quote or brace.'
     )
+  })
+
+  test('JSON that can’t be read: the line it stopped at is underlined', () => {
+    expect(
+      toEditorState({
+        step: 'edit',
+        note: '',
+        text: '{\n  "a": 1,,\n}',
+        revision: 1,
+        problem: {
+          kind: 'unreadable',
+          fault: { line: 2, column: 10, expected: 'a key' }
+        }
+      }).errorLine
+    ).toBe(2)
+  })
+
+  test.each([
+    { kind: 'dollar-key', at: { line: 2, column: 3 } },
+    { kind: 'not-an-object' },
+    { kind: 'unchanged' },
+    null
+  ] as const)('no line underlined: %o', (problem) => {
+    expect(
+      toEditorState({ step: 'edit', note: '', text: '', revision: 1, problem })
+        .errorLine
+    ).toBeNull()
   })
 
   test.each([

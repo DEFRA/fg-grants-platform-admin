@@ -1,17 +1,15 @@
 import { toEditText } from '../use-cases/edit-payload-command.ts'
 import type { PayloadEditStep } from '../use-cases/edit-payload-step.ts'
 import { toOpenedStep, toStoredJson } from '../use-cases/edit-payload-step.ts'
-import { canEditEvent } from '../use-cases/event-state.ts'
+import { newestEntry } from '../use-cases/event-state.ts'
 import { isUnanswered } from '../use-cases/gas-status.ts'
 import type { GasFailure } from '../use-cases/gas-status.ts'
 import type { EventDetail, EventKey } from '../use-cases/get-event.use-case.ts'
-import { toWhy } from './event-attempts.ts'
-import type { WhyItFailed } from './event-attempts.ts'
 import { timeOf, toSelfHref } from './event-context.ts'
 import type { EventContext } from './event-context.ts'
 import { toEventHref } from './event-formats.ts'
 import { timedOut, toFailureText } from './failure-text.ts'
-import { isNotPlainJson, toEditorState, toReviewState } from './payload-edit.ts'
+import { toEditorState, toReviewState } from './payload-edit.ts'
 import type { EditorState, ReviewState } from './payload-edit.ts'
 import type { TimeText } from './times.ts'
 
@@ -22,7 +20,7 @@ export interface HeldSave {
   text: string
   revision: number
   note: string
-  /** `redrive` for Save and redrive, which Try again repeats. */
+  /** `redrive` for Redrive, which Try again repeats. */
   then: string
 }
 
@@ -44,7 +42,6 @@ interface PayloadView {
   text: string
   edited: boolean
   editHref: string | null
-  original: string | null
 }
 
 type PayloadEditor = {
@@ -54,7 +51,6 @@ type PayloadEditor = {
   action: string
   discardHref: string
   back: string
-  why: WhyItFailed | null
   current: { text: string; by: string | null; at: TimeText | null } | null
   notPlainJson: boolean
 } & EditorState
@@ -88,22 +84,14 @@ export type PayloadModel =
   | PayloadReview
   | PayloadHeld
 
-const toOriginal = (event: EventDetail): string | null =>
-  event.lastEdit && event.originalPayload != null
-    ? JSON.stringify(event.originalPayload, null, 2)
-    : null
-
 const editHrefOf = (context: EventContext): string | null =>
-  canEditEvent(context.event, context.state)
-    ? toSelfHref(context, ['edit', 'payload'])
-    : null
+  context.state.redrivable ? toSelfHref(context, ['edit', 'payload']) : null
 
 const toView = (context: EventContext): PayloadView => ({
   mode: 'view',
   text: toStoredJson(context.event),
-  edited: Boolean(context.event.lastEdit),
-  editHref: editHrefOf(context),
-  original: toOriginal(context.event)
+  edited: newestEntry(context.event.history, 'payload-edited') !== null,
+  editHref: editHrefOf(context)
 })
 
 const reviewAction = (key: EventKey) =>
@@ -119,11 +107,15 @@ const backAction = (key: EventKey) => `${toEventHref(key)}/payload/review`
 const saveAction = (key: EventKey) => `${toEventHref(key)}/payload#payload`
 
 /** Someone else's edit, set beside the operator's own once theirs has gone stale. */
-const toCurrent = ({ event, times }: EventContext) => ({
-  text: toStoredJson(event),
-  by: event.lastEdit?.by ?? null,
-  at: timeOf(event.lastEdit?.at, times)
-})
+const toCurrent = ({ event, times }: EventContext) => {
+  const edit = newestEntry(event.history, 'payload-edited')
+
+  return {
+    text: toStoredJson(event),
+    by: edit?.by ?? null,
+    at: edit && timeOf(edit.at, times)
+  }
+}
 
 const editorLanding = ({
   unchanged,
@@ -164,9 +156,8 @@ const toEditor = (
     action: reviewAction(context.key),
     discardHref: toSelfHref(context),
     back: context.from,
-    why: toWhy(context),
     current: editor.stale ? toCurrent(context) : null,
-    notPlainJson: isNotPlainJson(context.event),
+    notPlainJson: !context.event.payloadIsPlainJson,
     ...editor
   }
 }
@@ -186,14 +177,14 @@ const toReview = (
     reviewAction: backAction(context.key),
     back: context.from,
     before,
-    notPlainJson: isNotPlainJson(context.event),
+    notPlainJson: !context.event.payloadIsPlainJson,
     saveError,
     ...state
   }
 }
 
 const toHeldTitle = (service: string, failure: GasFailure): string =>
-  `Not saved — ${toFailureText(failure, service, timedOut)}`
+  `Not saved: ${toFailureText(failure, service, timedOut)}`
 
 /** An unanswered save may have gone through. */
 export const toUnknownTitle = (service: string, failure: GasFailure): string =>
@@ -226,11 +217,11 @@ const heldBody = (failure: GasFailure, canRetry: boolean): string => {
 }
 
 const isRevisionMoved = (event: EventDetail, { revision }: HeldSave): boolean =>
-  (event.payloadRevision ?? 0) !== revision
+  event.payloadRevision !== revision
 
 /** An event that moved on since can't take the save again, so the page says why in place of Try again. */
 const heldCopy = (context: EventContext, held: HeldSave) => {
-  const canRetry = canEditEvent(context.event, context.state)
+  const canRetry = context.state.redrivable
   const moved = isRevisionMoved(context.event, held)
   const body = moved
     ? movedBody(held.failure, canRetry)
@@ -272,7 +263,7 @@ const openedStep = (
   edit === 'payload' && confirm === undefined ? toOpenedStep(event) : null
 
 const stepOf = (context: EventContext, asks: PayloadAsks) =>
-  canEditEvent(context.event, context.state)
+  context.state.redrivable
     ? (asks.edit ?? openedStep(context, asks.query))
     : null
 

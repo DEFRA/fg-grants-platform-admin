@@ -1,7 +1,6 @@
 import type { Server } from '@hapi/hapi'
 
 import { devOpsSignedOutPath } from '../server/plugins/auth/paths.ts'
-import { sameOriginOnly } from '../server/plugins/auth/same-origin.ts'
 import { scopedTo } from '../server/plugins/auth/scoped-to.ts'
 import { asOperator } from '../common/as-operator.ts'
 import { config } from '../common/config.ts'
@@ -18,9 +17,18 @@ import {
   fetchGrantDefinitionsRoute,
   fetchWorkflowDefinitionRoute
 } from './routes/fetch-definitions.route.ts'
-import { downloadExploreRoute } from './routes/download-explore.route.ts'
+import {
+  downloadExploreRoute,
+  downloadJsonRoute
+} from './routes/download-explore.route.ts'
 import { runExploreRoute, viewExploreRoute } from './routes/explore.route.ts'
+import {
+  importLegacyAgreementsRoute,
+  viewLegacyAgreementsRoute
+} from './routes/legacy-agreements.route.ts'
 import { viewOverviewRoute } from './routes/overview.route.ts'
+import { eventResultRoute } from './routes/event-result.route.ts'
+import { eventStatusRoute } from './routes/event-status.route.ts'
 import { purgeEventRoute } from './routes/purge-event.route.ts'
 import {
   viewApplicationRoute,
@@ -100,21 +108,24 @@ export const devOps = {
               viewWorkflowRoute,
               viewCurrentWorkflowRoute,
               viewEventRoute,
+              eventStatusRoute,
+              eventResultRoute,
               viewAccessTokensRoute,
               viewTimesRoute,
-              ...sameOriginOnly([
-                runExploreRoute,
-                downloadExploreRoute,
-                searchBucketRoute,
-                fetchGrantDefinitionsRoute,
-                fetchWorkflowDefinitionRoute,
-                redriveEventRoute,
-                purgeEventRoute,
-                reviewPayloadRoute,
-                savePayloadRoute,
-                ...accessTokenWriteRoutes,
-                saveTimesRoute
-              ])
+              runExploreRoute,
+              downloadExploreRoute,
+              downloadJsonRoute,
+              searchBucketRoute,
+              fetchGrantDefinitionsRoute,
+              fetchWorkflowDefinitionRoute,
+              redriveEventRoute,
+              purgeEventRoute,
+              reviewPayloadRoute,
+              savePayloadRoute,
+              ...accessTokenWriteRoutes,
+              saveTimesRoute,
+              viewLegacyAgreementsRoute,
+              importLegacyAgreementsRoute
             ])
           )
         )

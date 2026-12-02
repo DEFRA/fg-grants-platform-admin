@@ -1,16 +1,17 @@
 import { toBanner, toToasts } from './event-banners.ts'
-import type { BannerContext, EventNotice } from './event-banners.ts'
+import type { EventNotice } from './event-banners.ts'
 
-const context: BannerContext = {
+const context = {
   service: 'CW',
-  allowed: 5,
   deletionDay: '2 Feb 2027',
+  purgeIsFinal: false,
   canRedrive: true
 }
 
 const notice = (overrides: Partial<EventNotice>): EventNotice => ({
   outcome: 'redriven',
   status: null,
+  action: 'redrive',
   page: '/dev-ops/events/cw/outbox/x',
   ...overrides
 })
@@ -20,17 +21,33 @@ describe('toBanner', () => {
     expect(toBanner(null, context)).toBeNull()
   })
 
-  test('a notice from before purge existed is a redrive', () => {
-    expect(toBanner(notice({}), context)?.title).toBe('Redriven.')
+  test('redriven: already checking for the result, with the spinner', () => {
+    expect(toBanner(notice({}), context)).toStrictEqual({
+      tone: 'success',
+      title: 'Redriven.',
+      text: 'Checking for the result…',
+      redriveNow: false,
+      busy: true
+    })
   })
 
-  test('redriven: up to the allowed attempts, or without a count when there is none', () => {
-    expect(toBanner(notice({}), context)?.text).toBe(
-      'The poller will pick it up shortly and retry it up to 5 times.'
-    )
-    expect(toBanner(notice({}), { ...context, allowed: null })?.text).toBe(
-      'The poller will pick it up shortly and retry it.'
-    )
+  test('saved and redriven: the same check, under a title naming both', () => {
+    expect(
+      toBanner(
+        notice({
+          action: 'edit',
+          outcome: 'saved',
+          redrive: { outcome: 'redriven', status: null }
+        }),
+        context
+      )
+    ).toStrictEqual({
+      tone: 'success',
+      title: 'Payload saved and redriven.',
+      text: 'Checking for the result…',
+      redriveNow: false,
+      busy: true
+    })
   })
 
   test.each([
@@ -61,22 +78,6 @@ describe('toBanner', () => {
     }
   )
 
-  test.each([
-    [
-      'timed-out',
-      'CW didn’t answer in time. Refresh to see whether the event was queued before redriving it again.'
-    ],
-    [
-      'unavailable',
-      'GAS answered with an error. Nothing has changed — try again in a moment.'
-    ]
-  ] as const)(
-    'a %s notice another release wrote without its failure still has its banner',
-    (outcome, text) => {
-      expect(toBanner(notice({ outcome }), context)?.text).toBe(text)
-    }
-  )
-
   test('a conflict with no status still says nothing changed', () => {
     expect(
       toBanner(notice({ outcome: 'conflict', action: 'purge' }), context)?.text
@@ -92,6 +93,19 @@ describe('toBanner', () => {
     ).toBe('It won’t be retried. You can still redrive it.')
   })
 
+  test.each(['2 Feb 2027', null])(
+    'purged for good, deleted on %s: no redrive promised',
+    (deletionDay) => {
+      expect(
+        toBanner(notice({ outcome: 'purged', action: 'purge' }), {
+          ...context,
+          deletionDay,
+          purgeIsFinal: true
+        })?.text
+      ).toBe('It won’t be retried.')
+    }
+  )
+
   test('saved: Redrive now only where it can be redriven', () => {
     const saved = notice({ outcome: 'saved', action: 'edit' })
 
@@ -99,24 +113,6 @@ describe('toBanner', () => {
     expect(toBanner(saved, { ...context, canRedrive: false })?.redriveNow).toBe(
       false
     )
-  })
-
-  test('saved, then a redrive GAS no longer had the event for', () => {
-    expect(
-      toBanner(
-        notice({
-          outcome: 'saved',
-          action: 'edit',
-          redrive: { outcome: 'not-found', status: null }
-        }),
-        context
-      )
-    ).toEqual({
-      tone: 'danger',
-      title: 'Payload saved. Not redriven.',
-      text: 'The edited payload is stored, but CW no longer had the event to redrive.',
-      redriveNow: false
-    })
   })
 
   test.each([
@@ -146,33 +142,13 @@ describe('toBanner', () => {
     }
   )
 
-  test('saved, then the redrive went unanswered: the save stands', () => {
-    expect(
-      toBanner(
-        notice({
-          outcome: 'saved',
-          action: 'edit',
-          redrive: {
-            outcome: 'timed-out',
-            status: null,
-            failure: { kind: 'timed-out' }
-          }
-        }),
-        context
-      )?.text
-    ).toMatch(
-      /^The edited payload is stored\. .* Refresh to see whether the event was queued before redriving it again\.$/
-    )
-  })
-
   test('saved, then the redrive failed: the save stands, and the banner offers the redrive again where it can be redriven', () => {
     const failed = notice({
       outcome: 'saved',
       action: 'edit',
       redrive: {
         outcome: 'unavailable',
-        status: null,
-        failure: { kind: 'errored' }
+        status: null
       }
     })
 
@@ -205,7 +181,7 @@ describe('toBanner', () => {
 
 describe('toToasts', () => {
   test.each([
-    [notice({}), [{ tone: 'success', text: 'Event redriven' }]],
+    [notice({}), []],
     [
       notice({ outcome: 'purged', action: 'purge' }),
       [{ tone: 'info', text: 'Event purged' }]
@@ -220,7 +196,15 @@ describe('toToasts', () => {
         action: 'edit',
         redrive: { outcome: 'redriven', status: null }
       }),
-      [{ tone: 'success', text: 'Payload saved and redriven' }]
+      []
+    ],
+    [
+      notice({
+        outcome: 'saved',
+        action: 'edit',
+        redrive: { outcome: 'conflict', status: 'COMPLETED' }
+      }),
+      [{ tone: 'success', text: 'Payload saved' }]
     ],
     [notice({ outcome: 'timed-out' }), []],
     [null, []]

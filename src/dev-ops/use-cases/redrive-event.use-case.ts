@@ -19,7 +19,7 @@ export type RedriveOutcome =
   | 'timed-out'
   | 'unavailable'
 
-export interface RedriveResult {
+interface RedriveResult {
   outcome: RedriveOutcome
   /** Only a conflict reports one. */
   status: string | null

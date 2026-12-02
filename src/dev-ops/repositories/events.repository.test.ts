@@ -1,59 +1,30 @@
 import { getFromGas, postToGas } from '../../common/gas.ts'
-import type {
-  Event,
-  EventWithAttempts,
-  EventDetail,
-  EventKey
-} from './events.repository.ts'
+import type { EventDetail, EventKey } from './events.repository.ts'
 import {
   editPayload,
   findEvent,
   purgeEvent,
-  redriveEvent,
-  toEventKeyPath
+  redriveEvent
 } from './events.repository.ts'
 
 vi.mock(import('../../common/gas.ts'))
 
-const base: Event = {
-  service: 'gas',
-  box: 'outbox',
-  id: '665f1c2e9a1b2c3d4e5f6a7b',
+const detail: EventDetail = {
   eventId: '3f2c1a0e-1111-2222-3333-444455556666',
-  type: 'case.status.updated',
+  eventType: 'CaseStatusUpdated',
   status: 'DEAD_LETTER',
   statusLabel: 'Dead letter',
   statusRole: 'error',
-  statusRetrying: false,
-  createdAt: '2026-06-16T10:00:00.000Z'
-}
-
-const withAttempts: EventWithAttempts = {
-  ...base,
+  createdAt: '2026-06-16T10:00:00.000Z',
   attempts: '5/5',
-  targetTopic: 'gas__sns__update_case_status_fifo',
-  lastError: {
-    name: 'MongoServerError',
-    message: 'E11000 duplicate key error collection: gas.events',
-    at: '2026-06-16T10:16:05.000Z'
-  }
-}
-
-const detail: EventDetail = {
-  ...withAttempts,
-  eventType: 'CaseStatusUpdated',
-  attemptHistory: [
-    {
-      at: '2026-06-16T10:16:05.000Z',
-      name: 'MongoServerError',
-      message: 'E11000 duplicate key error collection: gas.events',
-      stack: null
-    }
-  ],
   payload: { id: '3f2c1a0e', data: { caseRef: 'GLD-9B2' } },
-  completionDate: null,
-  lastResubmissionDate: null,
-  lastRedrive: null
+  traceId: null,
+  expiresAt: null,
+  purgeDeletionDate: null,
+  payloadRevision: 0,
+  payloadIsPlainJson: true,
+  record: null,
+  history: []
 }
 
 const key: EventKey = {
@@ -61,22 +32,6 @@ const key: EventKey = {
   box: 'outbox',
   id: '665f1c2e9a1b2c3d4e5f6a7b'
 }
-
-describe('toEventKeyPath', () => {
-  test('joins the three segments, escaping each one', () => {
-    expect(toEventKeyPath(key)).toBe('gas/outbox/665f1c2e9a1b2c3d4e5f6a7b')
-  })
-
-  test('leaves a hostile value as a single segment', () => {
-    expect(
-      toEventKeyPath({
-        service: 'gas/../admin',
-        box: 'in box',
-        id: 'a?b'
-      } as unknown as EventKey)
-    ).toBe('gas%2F..%2Fadmin/in%20box/a%3Fb')
-  })
-})
 
 describe('findEvent', () => {
   beforeEach(() => {

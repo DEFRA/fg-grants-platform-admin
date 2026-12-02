@@ -1,20 +1,28 @@
-import type { EventDetail } from './get-event.use-case.ts'
+import type { EventDetail, EventHistoryEntry } from './get-event.use-case.ts'
+
+type HistoryKind = EventHistoryEntry['kind']
+
+export type HistoryEntryOf<K extends HistoryKind> = Extract<
+  EventHistoryEntry,
+  { kind: K }
+>
+
+/** Null where the history has no such entry. */
+export const newestEntry = <K extends HistoryKind>(
+  history: EventHistoryEntry[],
+  kind: K
+): HistoryEntryOf<K> | null =>
+  history.find((entry): entry is HistoryEntryOf<K> => entry.kind === kind) ??
+  null
 
 export interface EventState {
-  completed: boolean
   deadLetter: boolean
   purged: boolean
-  redrivenSinceAttempts: boolean
-  waiting: boolean
-  /** GAS's gate: a dead letter, or a purged event, is redriven on asking. */
+  /** GAS's gate: a dead letter, or a purged event unless its purge is final, is redriven or edited on asking. */
   redrivable: boolean
   /** GAS's gate: a dead letter it gives a deletion date for. */
   purgeable: boolean
 }
-
-/** GAS clears the history on redrive but keeps the last error and resubmission. */
-const isRedrivenSinceAttempts = (event: EventDetail): boolean =>
-  event.lastRedrive !== null && event.attemptHistory.length === 0
 
 export const isCompletedStatus = (status: string): boolean =>
   status === 'COMPLETED'
@@ -23,32 +31,38 @@ export const isCompletedStatus = (status: string): boolean =>
 export const isInFlightStatus = (status: string): boolean =>
   status === 'PUBLISHED' || status === 'PROCESSING'
 
-export const isDeadLetterStatus = (status: string): boolean =>
-  status === 'DEAD_LETTER'
+const isDeadLetterStatus = (status: string): boolean => status === 'DEAD_LETTER'
 
-export const isPurgedStatus = (status: string): boolean => status === 'PURGED'
+const isPurgedStatus = (status: string): boolean => status === 'PURGED'
 
-/** A deletion date of '' is none. */
-const isPurgeable = ({ status, purgeDeletionDate }: EventDetail): boolean =>
-  isDeadLetterStatus(status) && Boolean(purgeDeletionDate)
+export type SettledOutcome = 'delivered' | 'failed' | 'purged'
+
+/** What a redrive came to: delivered, or a dead letter again, which someone may since have purged. Null while it is on its way. */
+export const redriveOutcomeOf = (status: string): SettledOutcome | null => {
+  if (isCompletedStatus(status)) {
+    return 'delivered'
+  }
+
+  if (isDeadLetterStatus(status)) {
+    return 'failed'
+  }
+
+  return isPurgedStatus(status) ? 'purged' : null
+}
+
+type PurgeableEvent = EventDetail & { purgeDeletionDate: string }
+
+export const isPurgeable = (event: EventDetail): event is PurgeableEvent =>
+  isDeadLetterStatus(event.status) && event.purgeDeletionDate !== null
 
 export const toEventState = (event: EventDetail): EventState => {
-  const completed = isCompletedStatus(event.status)
-  const redrivenSinceAttempts = !completed && isRedrivenSinceAttempts(event)
   const deadLetter = isDeadLetterStatus(event.status)
   const purged = isPurgedStatus(event.status)
 
   return {
-    completed,
     deadLetter,
     purged,
-    redrivenSinceAttempts,
-    waiting: !completed && !redrivenSinceAttempts,
-    redrivable: deadLetter || purged,
+    redrivable: deadLetter || (purged && !event.purgeIsFinal),
     purgeable: isPurgeable(event)
   }
 }
-
-/** The owning service sends a revision only once it can take an edit, so its presence is the capability. */
-export const canEditEvent = (event: EventDetail, state: EventState): boolean =>
-  state.redrivable && typeof event.payloadRevision === 'number'

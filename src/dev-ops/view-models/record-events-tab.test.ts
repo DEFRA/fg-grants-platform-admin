@@ -26,7 +26,6 @@ const event = {
   status: 'FAILED',
   statusLabel: 'Failed',
   statusRole: 'warning' as const,
-  statusRetrying: true,
   createdAt: '2026-10-13T14:05:00.000Z',
   latency: null,
   latencyTitle: ''

@@ -27,6 +27,8 @@ declare module '@hapi/hapi' {
 
   interface RequestApplicationState {
     upstream?: import('../../dev-ops/upstream.ts').Upstream
+    /** The response is a part of a page, drawn without the shell around it. */
+    part?: boolean
   }
 
   interface PluginProperties {
@@ -46,6 +48,11 @@ declare module '@hapi/hapi' {
         }>
       }
     }
+  }
+
+  interface PluginSpecificConfiguration {
+    /** A write that comes from another origin by design; see server/plugins/auth/same-origin.ts */
+    sameOrigin?: { crossOrigin: true }
   }
 
   interface ReqRefDefaults {

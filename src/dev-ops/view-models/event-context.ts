@@ -1,8 +1,4 @@
 import type {
-  BucketEntry,
-  Catalogue
-} from '../repositories/buckets.repository.ts'
-import type {
   EventAttempt,
   EventDetail,
   EventKey,
@@ -12,30 +8,31 @@ import {
   applicationType,
   toApplicationHref
 } from './applications-page.view-model.ts'
-import type { AttemptCount } from './attempt-count.ts'
 import { backKey } from './bucket-links.ts'
 import { caseType, toCaseHref } from './cases-page.view-model.ts'
-import { toEventHref, toValidDate } from './event-formats.ts'
+import { toEventHref } from './event-formats.ts'
 import type { EventState } from '../use-cases/event-state.ts'
 import { toFittingBack } from './record-filters.ts'
 import { toTime } from './times.ts'
 import type { TimeText, Times } from './times.ts'
+
+export type EventTab = 'overview' | 'history'
 
 /** What every part of the event page is drawn from. */
 export interface EventContext {
   event: EventDetail
   key: EventKey
   state: EventState
-  count: AttemptCount | null
+  /** The attempts a redrive allows. */
+  allowed: number
   times: Times
   /** GAS or CW: the service that owns the event. */
   service: string
   /** The page it was opened from, checked; empty for none. */
   from: string
   eventHref: string
-  catalogue: Catalogue | null
-  /** The list the event's queue is on. */
-  ownList: BucketEntry | null
+  /** The tab the page is on, which its own links keep. */
+  tab: EventTab
 }
 
 export const serviceNames: Record<EventKey['service'], string> = {
@@ -43,10 +40,19 @@ export const serviceNames: Record<EventKey['service'], string> = {
   caseworking: 'CW'
 }
 
-const toQuery = (from: string, extra?: [string, string]): string => {
-  const params = new URLSearchParams(
-    from ? { [backKey]: toFittingBack(from) } : {}
-  )
+const toParams = (from: string, tab: EventTab) =>
+  new URLSearchParams({
+    ...(from ? { [backKey]: toFittingBack(from) } : {}),
+    ...(tab === 'history' ? { tab } : {})
+  })
+
+/** The event page's query: the page it goes back to, its tab unless the Overview, and at most one ask. */
+export const toEventQuery = (
+  from: string,
+  tab: EventTab,
+  extra?: [string, string]
+): string => {
+  const params = toParams(from, tab)
 
   if (extra) {
     params.set(...extra)
@@ -55,26 +61,21 @@ const toQuery = (from: string, extra?: [string, string]): string => {
   return params.size ? `?${params}` : ''
 }
 
-/** The event's own address, keeping the page it came from and, at most, one ask of the page. */
+/** The event's own address, keeping the page it came from, its tab and, at most, one ask of the page. */
 export const toSelfHref = (
-  { key, from }: Pick<EventContext, 'key' | 'from'>,
-  extra?: [string, string],
-  fragment = ''
-): string => `${toEventHref(key)}${toQuery(from, extra)}${fragment}`
+  { key, from, tab }: Pick<EventContext, 'key' | 'from' | 'tab'>,
+  extra?: [string, string]
+): string => `${toEventHref(key)}${toEventQuery(from, tab, extra)}`
 
-const dateOf = (value: string | null | undefined): Date | null =>
-  value ? toValidDate(value) : null
-
-/** A time as the page writes it, in the person's zone; none for a value that is no time. */
+/** A time as the page writes it, in the person's zone. */
 export const timeOf = (
-  value: string | null | undefined,
+  value: string,
   times: Times,
   format = toTime
-): TimeText | null => {
-  const date = dateOf(value)
+): TimeText => format(new Date(value), times)
 
-  return date && format(date, times)
-}
+export const quoted = (note: string | null): string | null =>
+  note ? `“${note}”` : null
 
 const recordLinks: Record<
   EventRecord['kind'],
@@ -90,33 +91,29 @@ const recordLinks: Record<
   }
 }
 
-export interface RecordLink {
+interface RecordLink {
   title: string
   text: string
   href: string
 }
 
 /** The one record the event belongs to, as the service that stored it names it. */
-export const toRecordLink = (
-  record: EventRecord | null | undefined
-): RecordLink | null => {
+export const toRecordLink = (record: EventRecord | null): RecordLink | null => {
   if (!record) {
     return null
   }
 
   const link = recordLinks[record.kind]
 
-  return link
-    ? { title: link.title, text: record.ref, href: link.toHref(record) }
-    : null
+  return { title: link.title, text: record.ref, href: link.toHref(record) }
 }
 
-/** `Error: message`, as the service would log it. */
-export const errorLine = ({
+/** `Error: message`, as the service would log it; the one it has where the other is empty. */
+const errorLine = ({
   name,
   message
 }: Pick<EventAttempt, 'name' | 'message'>): string =>
-  name ? `${name}: ${message}` : message
+  name && message ? `${name}: ${message}` : name || message
 
 /** The error and its stack trace in one block: the stack's own first line is the error, else it is put first. */
 export const toBlock = (
@@ -129,36 +126,4 @@ export const toBlock = (
   }
 
   return stack.startsWith(name) ? stack : `${errorLine(attempt)}\n${stack}`
-}
-
-const isLongerOf = (error: EventDetail['lastError'], attempt: EventAttempt) =>
-  error !== null && error.message.startsWith(attempt.message)
-
-/** The backend caps an attempt's message at 512 and `lastError` at 1024, so the last attempt reads the longer. */
-export const lastAttemptOf = (event: EventDetail): EventAttempt | null => {
-  const last = event.attemptHistory.at(-1) ?? null
-
-  return last && isLongerOf(event.lastError, last)
-    ? { ...last, message: event.lastError!.message }
-    : last
-}
-
-/** An empty message says nothing, so it is the same as no other. */
-const sameMessage = (a: string, b: string): boolean =>
-  a !== '' && b !== '' && (a.startsWith(b) || b.startsWith(a))
-
-/** One error cut shorter than the other is the same error. */
-export const sameError = (a: EventAttempt, b: EventAttempt): boolean =>
-  a.name === b.name && sameMessage(a.message, b.message)
-
-/** Two attempts or more, every one failing as the last did. */
-export const allSame = (event: EventDetail): boolean => {
-  const last = lastAttemptOf(event)
-  const history = event.attemptHistory
-
-  return (
-    last !== null &&
-    history.length > 1 &&
-    history.every((attempt) => sameError(attempt, last))
-  )
 }

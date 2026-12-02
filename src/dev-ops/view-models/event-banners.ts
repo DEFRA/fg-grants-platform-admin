@@ -1,16 +1,13 @@
-import type { EditOutcome } from '../use-cases/edit-payload.use-case.ts'
+import type {
+  EditOutcome,
+  SavedRedrive
+} from '../use-cases/edit-payload.use-case.ts'
 import type { GasFailure } from '../use-cases/gas-status.ts'
 import type { PurgeOutcome } from '../use-cases/purge-event.use-case.ts'
 import type { RedriveOutcome } from '../use-cases/redrive-event.use-case.ts'
 import { toFailureText } from './failure-text.ts'
 
-export type EventWriteAction = 'redrive' | 'purge' | 'edit'
-
-interface RedriveNotice {
-  outcome: RedriveOutcome
-  status: string | null
-  failure?: GasFailure | null
-}
+type EventWriteAction = 'redrive' | 'purge' | 'edit'
 
 /** What a write left in the session for the page it returns to, spent on one render. */
 export interface EventNotice {
@@ -23,18 +20,22 @@ export interface EventNotice {
   failure?: GasFailure | null
   /** A flash the redirect never delivered must not surface on another event. */
   page: string
-  /** A session written before purge existed names none: it can only be a redrive. */
-  action?: EventWriteAction
+  action: EventWriteAction
   /** Save and redrive: the redrive that followed a saved edit. */
-  redrive?: RedriveNotice | null
+  redrive?: SavedRedrive | null
 }
 
-export interface Banner {
+export interface BannerText {
   tone: 'info' | 'success' | 'warning' | 'danger'
   title: string
   text: string
+}
+
+interface Banner extends BannerText {
   /** Saved but not retried: the banner offers the redrive. */
   redriveNow: boolean
+  /** Redriven: the page checks for the result, with a spinner for the banner's icon. */
+  busy?: boolean
 }
 
 export interface Toast {
@@ -43,13 +44,12 @@ export interface Toast {
 }
 
 /** What the page has just read about the event, for a banner that says where it now stands. */
-export interface BannerContext {
+interface BannerContext {
   /** GAS or CW: the service that owns the event. */
   service: string
-  /** The attempts a redrive allows, from the event's own count. */
-  allowed: number | null
   /** The event's deletion date, as a day. */
   deletionDay: string | null
+  purgeIsFinal: boolean
   canRedrive: boolean
 }
 
@@ -78,24 +78,21 @@ const nowIs = (status: string | null, cannot: string): string =>
 const gone = ({ service }: BannerContext) =>
   `${service} no longer has this event. Nothing has changed.`
 
-/** A flash another release wrote may name no failure: the outcome's own, then. */
-const failureOf = ({ outcome, failure }: EventNotice): GasFailure =>
-  failure ?? { kind: outcome === 'timed-out' ? 'timed-out' : 'errored' }
-
+/** A write that went unanswered or failed always names its failure. */
 const failed = (notice: EventNotice, { service }: BannerContext) =>
-  `${toFailureText(failureOf(notice), service)} Nothing has changed — try again in a moment.`
+  `${toFailureText(notice.failure as GasFailure, service)} Nothing has changed — try again in a moment.`
 
 const unanswered = (notice: EventNotice, { service }: BannerContext) =>
-  toFailureText(failureOf(notice), service)
+  toFailureText(notice.failure as GasFailure, service)
 
-const retries = ({ allowed }: BannerContext) =>
-  allowed === null
-    ? 'The poller will pick it up shortly and retry it.'
-    : `The poller will pick it up shortly and retry it up to ${allowed} times.`
+/** Already in its waiting form, so it is announced once, with this text. */
+const checking = (title: string): Banner => ({
+  ...banner('success', title, 'Checking for the result…'),
+  busy: true
+})
 
 const redriveBanners: Record<RedriveOutcome, BannerFor> = {
-  redriven: (_notice, context) =>
-    banner('success', 'Redriven.', retries(context)),
+  redriven: () => checking('Redriven.'),
   conflict: ({ status }) =>
     banner('warning', notRedriven, nowIs(status, 'redriven')),
   'not-found': (_notice, context) =>
@@ -110,15 +107,19 @@ const redriveBanners: Record<RedriveOutcome, BannerFor> = {
     banner('danger', notRedriven, failed(notice, context))
 }
 
+const stillRedrive = ({ purgeIsFinal, deletionDay }: BannerContext): string => {
+  if (purgeIsFinal) {
+    return ''
+  }
+
+  return deletionDay === null
+    ? ' You can still redrive it.'
+    : ` You can still redrive it until ${deletionDay}.`
+}
+
 const purgeBanners: Record<PurgeOutcome, BannerFor> = {
-  purged: (_notice, { deletionDay }) =>
-    banner(
-      'info',
-      'Purged.',
-      deletionDay === null
-        ? 'It won’t be retried. You can still redrive it.'
-        : `It won’t be retried. You can still redrive it until ${deletionDay}.`
-    ),
+  purged: (_notice, context) =>
+    banner('info', 'Purged.', `It won’t be retried.${stillRedrive(context)}`),
   conflict: ({ status }) =>
     banner('warning', notPurged, nowIs(status, 'purged')),
   'not-found': (_notice, context) => banner('danger', notPurged, gone(context)),
@@ -157,32 +158,15 @@ const savedNotRedriven = 'Payload saved. Not redriven.'
 
 /** Save and redrive, where the save went through: the save stands, so no banner says nothing has changed. */
 const savedThenRedrive: Record<
-  RedriveOutcome,
-  (redrive: RedriveNotice, context: BannerContext) => Banner
+  SavedRedrive['outcome'],
+  (redrive: SavedRedrive, context: BannerContext) => Banner
 > = {
-  redriven: () =>
-    banner(
-      'success',
-      'Payload saved and redriven.',
-      'The poller will retry it with the edited payload.'
-    ),
+  redriven: () => checking('Payload saved and redriven.'),
   conflict: ({ status }) =>
     banner(
       'warning',
       savedNotRedriven,
       `${stored}. ${cantNow(status, 'redriven')}`
-    ),
-  'not-found': (_redrive, { service }) =>
-    banner(
-      'danger',
-      savedNotRedriven,
-      `${stored}, but ${service} no longer had the event to redrive.`
-    ),
-  'timed-out': (redrive, context) =>
-    banner(
-      'warning',
-      'Payload saved. Redrive status unknown.',
-      `${stored}. ${unanswered({ ...redrive, page: '' }, context)} Refresh to see whether the event was queued before redriving it again.`
     ),
   unavailable: (_redrive, context) =>
     banner(
@@ -220,11 +204,8 @@ const banners: Partial<Record<string, Record<string, BannerFor>>> = {
   edit: editBanners
 }
 
-const actionOf = (notice: EventNotice): EventWriteAction =>
-  notice.action ?? 'redrive'
-
 const bannerFor = (notice: EventNotice): BannerFor | undefined =>
-  banners[actionOf(notice)]?.[notice.outcome]
+  banners[notice.action]?.[notice.outcome]
 
 /** The action and the outcome both come off a session flash, which another release may have written. */
 export const toBanner = (
@@ -236,30 +217,29 @@ export const toBanner = (
   return toNoticeBanner ? toNoticeBanner(notice, context) : null
 }
 
-const savedToast = ({ redrive }: EventNotice): Toast => ({
-  tone: 'success',
-  text:
-    redrive?.outcome === 'redriven'
-      ? 'Payload saved and redriven'
-      : 'Payload saved'
-})
+/** A save that was redriven has the banner checking for its result, which says it. */
+const savedToast = ({ redrive }: EventNotice): Toast[] =>
+  redrive?.outcome === 'redriven'
+    ? []
+    : [{ tone: 'success', text: 'Payload saved' }]
+
+export const purgedToast: Toast = { tone: 'info', text: 'Event purged' }
 
 /** The outcome that went through, by action, and what its toast says. */
 /** Partial: a flash another release wrote may name an action this one hasn't. */
 const toasts: Partial<
-  Record<string, [string, (notice: EventNotice) => Toast]>
+  Record<string, [string, (notice: EventNotice) => Toast[]]>
 > = {
-  redrive: ['redriven', () => ({ tone: 'success', text: 'Event redriven' })],
-  purge: ['purged', () => ({ tone: 'info', text: 'Event purged' })],
+  purge: ['purged', () => [purgedToast]],
   edit: ['saved', savedToast]
 }
 
 const toastFor = (notice: EventNotice) => {
-  const [outcome, toast] = toasts[actionOf(notice)] ?? []
+  const [outcome, toast] = toasts[notice.action] ?? []
 
-  return toast && notice.outcome === outcome ? [toast(notice)] : []
+  return toast && notice.outcome === outcome ? toast(notice) : []
 }
 
-/** A write that went through is also said in a toast. */
+/** A write that went through is also said in a toast, but for a redrive: its banner says it while checking for the result. */
 export const toToasts = (notice: EventNotice | null): Toast[] =>
   notice ? toastFor(notice) : []

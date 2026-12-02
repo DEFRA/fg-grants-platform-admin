@@ -1,11 +1,10 @@
-import { canEditEvent } from '../use-cases/event-state.ts'
-import type { EventDetail } from '../use-cases/get-event.use-case.ts'
-import { allSame, timeOf, toSelfHref } from './event-context.ts'
+import { isPurgeable, newestEntry } from '../use-cases/event-state.ts'
+import { timeOf, toSelfHref } from './event-context.ts'
 import type { EventContext } from './event-context.ts'
-import { shortId, toEventHref } from './event-formats.ts'
+import { toEventHref } from './event-formats.ts'
 import type { PurgeFormError } from './purge-form.ts'
-import { noteMaxLength, purgeReasons } from './purge-form.ts'
-import { isEditedSinceAttempts, isEditedSinceRedrive } from './payload-edit.ts'
+import { noteMaxLength, otherReason, purgeReasons } from './purge-form.ts'
+import { isEditedSinceRedrive } from './payload-edit.ts'
 import { toDayTime } from './times.ts'
 import type { TimeText } from './times.ts'
 
@@ -21,41 +20,42 @@ export interface PurgeFormNotice {
   error: PurgeFormError | null
 }
 
-interface ShortName {
-  name: string
-  id: string
-}
-
 interface DialogBase {
   id: string
   open: boolean
   closeHref: string
   action: string
   back: string
+  /** The tab the write lands back on: empty for the Overview. */
+  tab: string
   /** Production: the dialog says so first. */
   prod: boolean
-  short: ShortName
 }
 
 interface Byline {
   by: string
-  at: TimeText | null
+  at: TimeText
 }
 
 export interface RedriveDialog extends DialogBase {
   service: string
-  allowed: number | null
-  futile: { count: number; editHref: string | null } | null
+  allowed: number
+  /** Failing on the payload it failed with: the dialog says it will fail again. */
+  unchanged: boolean
   edited: Byline | null
   purged: Byline | null
 }
 
 export interface PurgeDialog extends DialogBase {
+  /** The day it can be redriven until; null where its purge is final. */
   deletionDay: TimeText | null
   reasons: { value: string; text: string; checked: boolean }[]
   reasonError: string | null
   note: string
   noteError: string | null
+  /** The reason sent back, which the note is required with when it is `otherReason`. */
+  reasonCode: string
+  otherReason: string
   noteMax: number
 }
 
@@ -76,43 +76,29 @@ const toBase = (
   closeHref: toSelfHref(context),
   action: `${toEventHref(context.key)}/${write}`,
   back: context.from,
-  prod: asks.prod,
-  short: {
-    name: context.event.eventType ?? context.event.type,
-    id: shortId(context.event.eventId)
-  }
+  tab: context.tab === 'history' ? context.tab : '',
+  prod: asks.prod
 })
 
-/** Every attempt failed as the last did and nothing has changed since, so a redrive would fail the same way. */
-const isFutile = ({ event, state }: EventContext): boolean =>
-  state.deadLetter && allSame(event) && !isEditedSinceAttempts(event)
+const isUnchanged = ({ event, state }: EventContext): boolean =>
+  state.deadLetter && !isEditedSinceRedrive(event)
 
-const editInstead = (context: EventContext): string | null =>
-  canEditEvent(context.event, context.state)
-    ? toSelfHref(context, ['edit', 'payload'])
-    : null
+const toEdited = ({ event, times }: EventContext): Byline | null => {
+  const edit = newestEntry(event.history, 'payload-edited')
 
-const toFutile = (context: EventContext) =>
-  isFutile(context)
-    ? {
-        count: context.event.attemptHistory.length,
-        editHref: editInstead(context)
-      }
+  return edit && isEditedSinceRedrive(event)
+    ? { by: edit.by, at: timeOf(edit.at, times) }
     : null
-
-const toEdited = ({ event, times }: EventContext): Byline | null =>
-  event.lastEdit && isEditedSinceRedrive(event)
-    ? { by: event.lastEdit.by, at: timeOf(event.lastEdit.at, times) }
-    : null
+}
 
 /** Redriving a purged event reverses a decision somebody made, so the dialog names it first. */
-const toPurged = ({ event, state, times }: EventContext): Byline | null =>
-  state.purged && event.lastPurge
-    ? {
-        by: event.lastPurge.by,
-        at: timeOf(event.lastPurge.at, times, toDayTime)
-      }
+const toPurged = ({ event, state, times }: EventContext): Byline | null => {
+  const purge = newestEntry(event.history, 'purged')
+
+  return state.purged && purge
+    ? { by: purge.by, at: timeOf(purge.at, times, toDayTime) }
     : null
+}
 
 export const toRedriveDialog = (
   context: EventContext,
@@ -122,8 +108,8 @@ export const toRedriveDialog = (
     ? {
         ...toBase(context, asks, redriveDialogId, 'redrive'),
         service: context.service,
-        allowed: context.count?.allowed ?? null,
-        futile: toFutile(context),
+        allowed: context.allowed,
+        unchanged: isUnchanged(context),
         edited: toEdited(context),
         purged: toPurged(context)
       }
@@ -143,23 +129,27 @@ const toReasons = (form: PurgeFormNotice | null) =>
     checked: form?.reasonCode === value
   }))
 
-const deletionOf = ({ event, times }: EventContext) =>
-  timeOf((event as EventDetail).purgeDeletionDate, times, toDayTime)
+const reasonOf = (form: PurgeFormNotice | null) => form?.reasonCode ?? ''
 
 export const toPurgeDialog = (
   context: EventContext,
   asks: DialogAsks
 ): PurgeDialog | null => {
+  const { event, times } = context
   const form = formFor(context, asks.form)
 
-  return context.state.purgeable
+  return isPurgeable(event)
     ? {
         ...toBase(context, asks, purgeDialogId, 'purge'),
-        deletionDay: deletionOf(context),
+        deletionDay: event.purgeIsFinal
+          ? null
+          : timeOf(event.purgeDeletionDate, times, toDayTime),
         reasons: toReasons(form),
         reasonError: fieldError(form, 'reason'),
         note: form?.note ?? '',
         noteError: fieldError(form, 'note'),
+        reasonCode: reasonOf(form),
+        otherReason,
         noteMax: noteMaxLength
       }
     : null
