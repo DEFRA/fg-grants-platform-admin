@@ -1496,6 +1496,27 @@ const shellPages: Row[] = [
     drawn: 'redirect'
   },
   {
+    name: 'the legacy Agreements page, drawn with the shell alone',
+    url: '/dev-ops/legacy-agreements',
+    gas: { [shellCall]: withShell() },
+    calls: [shellCall],
+    status: statusCodes.ok,
+    drawn: 'shell'
+  },
+  {
+    name: 'the legacy Agreements import',
+    method: 'POST',
+    url: '/dev-ops/legacy-agreements/import',
+    gas: {
+      'POST /agreements/legacy/{code}/import': {
+        body: { imported: 0, skipped: 0, failed: 0, agreements: [] }
+      }
+    },
+    calls: ['POST /agreements/legacy/{code}/import'],
+    status: statusCodes.seeOther,
+    drawn: 'redirect'
+  },
+  {
     name: 'the signed out page',
     url: '/dev-ops/signed-out',
     credentials: null,
