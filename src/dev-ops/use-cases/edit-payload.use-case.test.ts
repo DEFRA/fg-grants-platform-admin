@@ -206,30 +206,24 @@ describe('editPayloadUseCase', () => {
   })
 
   test.each([
-    [
-      { outcome: 'redriven' as const },
-      { outcome: 'redriven', status: null, failure: null }
-    ],
+    [{ outcome: 'redriven' as const }, { outcome: 'redriven', status: null }],
     [
       {
         outcome: 'conflict' as const,
         status: 'PUBLISHED',
         statusLabel: 'Queued'
       },
-      { outcome: 'conflict', status: 'Queued', failure: null }
+      { outcome: 'conflict', status: 'Queued' }
     ],
     [
       { outcome: 'conflict' as const, status: 'PUBLISHED', statusLabel: null },
-      { outcome: 'conflict', status: 'PUBLISHED', failure: null }
+      { outcome: 'conflict', status: 'PUBLISHED' }
     ],
     [
       { outcome: 'conflict' as const, status: null, statusLabel: null },
-      { outcome: 'conflict', status: null, failure: null }
+      { outcome: 'conflict', status: null }
     ],
-    [
-      { outcome: 'failed' as const },
-      { outcome: 'unavailable', status: null, failure: { kind: 'errored' } }
-    ]
+    [{ outcome: 'failed' as const }, { outcome: 'unavailable', status: null }]
   ])(
     'a save GAS redrove %j: saved, the redrive %j',
     async (answer, redrive) => {
@@ -242,7 +236,7 @@ describe('editPayloadUseCase', () => {
   )
 
   test('a stale save carries the event GAS read again', async () => {
-    const event = { id: key.id, payloadRevision: 6 }
+    const event = { payloadRevision: 6 }
 
     vi.mocked(editPayload).mockRejectedValue(
       responseError(412, { code: 'STALE_REVISION', event })

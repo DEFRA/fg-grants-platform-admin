@@ -18,19 +18,19 @@
   {%- call gpa.Dialog({ id: d.id, title: 'Redrive this event?', open: d.open, closeHref: d.closeHref, actions: redriveActions, testId: 'redrive-dialog' }) -%}
     {%- call gpa.Stack({ gap: 'md' }) -%}
       {{ prodNote(d) }}
-      {{ gpa.Text({ text: 'It goes back in the queue and is tried up to ' ~ d.allowed ~ ' more times.' if d.allowed else 'It goes back in the queue.' }) }}
+      {{ gpa.Text({ text: 'It goes back in the queue and is tried up to ' ~ d.allowed ~ ' more times.' }) }}
       {%- if d.unchanged -%}
         {{ gpa.Text({ text: 'Nothing has changed since it failed. If the cause hasn’t been fixed in ' ~ d.service ~ ', it will fail again.', tone: 'muted', testId: 'redrive-unchanged' }) }}
       {%- endif -%}
       {%- if d.edited -%}
-        {%- set editedText %}It will use the payload edited by {{ d.edited.by }}{% if d.edited.at %} on {{ gpa.Time(d.edited.at) }}{% endif %}, not the original.{% endset -%}
+        {%- set editedText %}It will use the payload edited by {{ d.edited.by }} on {{ gpa.Time(d.edited.at) }}, not the original.{% endset -%}
         {{ gpa.Alert({ tone: 'info', html: editedText, testId: 'redrive-edited' }) }}
       {%- endif -%}
       {%- if d.purged -%}
-        {%- set purgedText %}It was purged{% if d.purged.at %} on {{ gpa.Time(d.purged.at) }}{% endif %} by {{ d.purged.by }}. Redriving brings it back to the queue; the purge stays in its history.{% endset -%}
+        {%- set purgedText %}It was purged on {{ gpa.Time(d.purged.at) }} by {{ d.purged.by }}. Redriving brings it back to the queue; the purge stays in its history.{% endset -%}
         {{ gpa.Alert({ tone: 'info', html: purgedText, testId: 'redrive-purged' }) }}
       {%- endif -%}
-      {{ gpa.Form({ id: 'redrive-form', action: d.action, label: 'Redrive this event', hidden: [{ name: 'back', value: d.back }] }) }}
+      {{ gpa.Form({ id: 'redrive-form', action: d.action, label: 'Redrive this event', hidden: [{ name: 'back', value: d.back }, { name: 'tab', value: d.tab }] }) }}
     {%- endcall -%}
   {%- endcall -%}
 {%- endif -%}
@@ -46,7 +46,7 @@
       {{ prodNote(d) }}
       {%- set deleted %}It stops being retried and is no longer a dead letter.{% if d.deletionDay %} You can still redrive it until {{ gpa.Time(d.deletionDay) }}, when it’s deleted.{% endif %}{% endset -%}
       {{ gpa.Text({ html: deleted }) }}
-      {%- call gpa.Form({ id: 'purge-form', action: d.action, label: 'Purge this event', hidden: [{ name: 'back', value: d.back }] }) -%}
+      {%- call gpa.Form({ id: 'purge-form', action: d.action, label: 'Purge this event', hidden: [{ name: 'back', value: d.back }, { name: 'tab', value: d.tab }] }) -%}
         {%- call gpa.Stack({ gap: 'lg' }) -%}
           {{ gpa.RadioGroup({ name: 'reasonCode', id: 'purge-reason', label: 'Reason', options: d.reasons, error: d.reasonError, errorTestId: 'purge-reason-error' }) }}
           {%- call gpa.Field({ id: 'purge-note', label: 'Note', optionalUnless: { name: 'reasonCode', value: d.otherReason, current: d.reasonCode }, hint: 'Shown on the event. Don’t include personal data.', error: d.noteError, count: { max: d.noteMax, value: d.note }, countId: 'purge-note-count', errorTestId: 'purge-note-error' }) -%}

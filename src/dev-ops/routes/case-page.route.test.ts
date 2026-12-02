@@ -99,7 +99,6 @@ const cwEvent = {
   status: 'COMPLETED',
   statusLabel: 'Completed',
   statusRole: 'success' as const,
-  statusRetrying: false,
   createdAt: '2026-10-13T14:05:00.000Z',
   latency: null,
   latencyTitle: 'Published'
@@ -722,7 +721,7 @@ describe('the Events tab', () => {
 describe('the Raw tab', () => {
   const rawPath = `${path}?tab=raw`
 
-  test('prints the stored case as stored, every object closed, with Copy', async () => {
+  test('prints the stored case as stored, every object open, with Copy', async () => {
     givenTab({ document: toStoredBase64(storedCase), storedBytes: 4096 })
 
     const { $ } = await viewPage(rawPath)
@@ -744,11 +743,18 @@ describe('the Raw tab', () => {
       "  workflowCode: 'woodland',",
       "  createdAt: ISODate('2026-10-02T10:30:00.000Z'),",
       "  currentPhase: 'PRE_AWARD',",
-      '  payload: { … 2 fields }',
+      '  payload: {',
+      "    clientRef: 'gld-ssp-x9v',",
+      '    answers: {',
+      '      hectares: 12',
+      '    }',
+      '  }',
       '}'
     ])
     expect(printout.find('.gpa-doc-code details:not(.m)')).toHaveLength(2)
-    expect(printout.find('details[open]')).toHaveLength(0)
+    expect(
+      printout.find('.gpa-doc-code details:not(.m):not([open])')
+    ).toHaveLength(0)
   })
 
   test('says the tab could not be read when the bytes GAS sent are not BSON', async () => {

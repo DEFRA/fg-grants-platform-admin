@@ -74,27 +74,21 @@ const eventCall = 'GET /grant-admin/events/{service}/{box}/{id}'
 const tokensCall = 'GET /grant-admin/clients/{service}'
 
 const event = {
-  service: 'gas',
-  box: 'outbox',
-  id: eventId,
   eventId: '3f2c1a0e-1111-2222-3333-444455556666',
-  type: 'case.status.updated',
   eventType: 'CaseStatusUpdated',
-  targetTopic: 'gas__sns__update_case_status_fifo',
   status: 'DEAD_LETTER',
   statusLabel: 'Dead letter',
   statusRole: 'error',
-  statusRetrying: false,
   attempts: '5/5',
   createdAt: '2026-06-16T10:00:00.000Z',
-  lastError: null,
-  attemptHistory: [],
   payload: { id: '3f2c1a0e' },
-  completionDate: null,
-  lastResubmissionDate: null,
-  lastRedrive: null,
+  history: [],
   purgeDeletionDate: '2026-07-16T10:00:00.000Z',
-  revision: 3
+  payloadRevision: 3,
+  payloadIsPlainJson: true,
+  traceId: null,
+  expiresAt: null,
+  record: null
 }
 
 const listPage = {

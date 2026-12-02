@@ -11,7 +11,10 @@ import {
   resetsOnOpen
 } from '../test-utils.ts'
 import { shellCatalogue } from '../use-cases/shell-catalogue.ts'
-import type { EventDetail } from '../use-cases/get-event.use-case.ts'
+import type {
+  EventDetail,
+  EventHistoryEntry
+} from '../use-cases/get-event.use-case.ts'
 import { getEventUseCase } from '../use-cases/get-event.use-case.ts'
 import { fullCatalogue } from '../use-cases/test-fixtures.ts'
 
@@ -32,47 +35,21 @@ const fromList = `${path}?back=${encodeURIComponent(listPath)}`
 const message = 'Application with clientRef "ref-e2e-005" not found'
 const stack = `Error: ${message}\n    at handle (/src/a.js:1:1)\n    at run (/src/b.js:2:2)`
 
-const attempt = (at: string, overrides = {}) => ({
-  at,
-  name: 'Error',
-  message,
-  stack,
-  ...overrides
-})
-
-const attempts = [
-  attempt('2026-10-13T14:53:22.635Z'),
-  attempt('2026-10-13T14:53:23.177Z'),
-  attempt('2026-10-13T14:53:23.455Z'),
-  attempt('2026-10-13T14:53:23.733Z'),
-  attempt('2026-10-13T14:53:24.011Z')
-]
-
 const detail = (overrides: Partial<EventDetail> = {}): EventDetail => ({
-  service: 'gas',
-  box: 'outbox',
-  id,
   eventId: '5208709c-e2d5-4870-b6ae-ff168bf65726',
-  type: 'io.onsite.agreement.status.updated',
   eventType: 'AgreementStatusUpdated',
-  targetTopic: null,
   status: 'DEAD_LETTER',
   statusLabel: 'Dead letter',
   statusRole: 'error',
-  statusRetrying: false,
   attempts: '5/5',
   createdAt: '2026-10-13T14:53:22.397Z',
   traceId: '80fb392b3aa416e9e7868fdd3e628dd5',
   expiresAt: '2027-02-02T00:00:00.000Z',
   purgeDeletionDate: '2027-02-02T00:00:00.000Z',
-  lastError: { name: 'Error', message, at: '2026-10-13T14:53:24.011Z' },
-  errorKey: 'Error: Application with clientRef <v> not found',
-  attemptHistory: attempts,
   payload: { id: 'abc', data: { clientRef: 'ref-e2e-005', status: 'offered' } },
   payloadRevision: 0,
-  completionDate: null,
-  lastResubmissionDate: null,
-  lastRedrive: null,
+  payloadIsPlainJson: true,
+  history: [],
   record: { kind: 'application', code: 'woodland', ref: 'ref-e2e-005' },
   ...overrides
 })
@@ -84,21 +61,25 @@ const editedAndPurged = () =>
     statusLabel: 'Resubmitted',
     statusRole: 'warning',
     attempts: '0/5',
-    attemptHistory: [],
     payload: { id: 'abc', data: { clientRef: 'ref-e2e-005-r2' } },
-    originalPayload: { id: 'abc', data: { clientRef: 'ref-e2e-005' } },
-    lastEdit: {
-      at: '2026-11-04T10:12:00.000Z',
-      by: 'alex',
-      note: 'clientRef pointed at the withdrawn application.'
-    },
-    lastPurge: {
-      at: '2026-11-03T16:40:00.000Z',
-      by: 'alex',
-      reasonCode: 'BROKEN_PAYLOAD',
-      note: null
-    },
-    lastRedrive: { at: '2026-11-04T10:13:00.000Z', by: 'alex' },
+    history: [
+      { kind: 'redriven', at: '2026-11-04T10:13:00.000Z', by: 'alex' },
+      {
+        kind: 'payload-edited',
+        at: '2026-11-04T10:12:00.000Z',
+        by: 'alex',
+        note: 'clientRef pointed at the withdrawn application.',
+        before: { clientRef: 'ref-e2e-005' },
+        after: { clientRef: 'ref-e2e-005-r2' }
+      },
+      {
+        kind: 'purged',
+        at: '2026-11-03T16:40:00.000Z',
+        by: 'alex',
+        reasonCode: 'BROKEN_PAYLOAD',
+        note: null
+      }
+    ],
     purgeDeletionDate: null
   })
 
@@ -138,14 +119,25 @@ const facts = ($: CheerioAPI) =>
     .toArray()
     .map((dt) => [flat($(dt).text()), spaced($(dt).next('dd').html())])
 
-const attemptRows = ($: CheerioAPI) =>
-  by($, 'event-attempt')
+const historyPath = `${fromList}&tab=history`
+
+const historyRows = ($: CheerioAPI) =>
+  by($, 'event-history-entry')
     .toArray()
     .map((li) => ({
-      title: flat($(li).find('.gpa-timeline-title').text()),
       meta: flat($(li).find('.gpa-timeline-meta').text()),
-      tone: $(li).find('.gpa-timeline-mark').attr('class'),
+      title: flat($(li).find('.gpa-timeline-title').text()),
+      mark: $(li).find('.gpa-timeline-mark').attr('class'),
       content: flat($(li).find('.gpa-timeline-content').text())
+    }))
+
+const tabsOf = ($: CheerioAPI) =>
+  $('nav.gpa-tabs a')
+    .toArray()
+    .map((a) => ({
+      text: flat($(a).text()),
+      href: $(a).attr('href'),
+      current: $(a).attr('aria-current') === 'page'
     }))
 
 beforeAll(async () => {
@@ -243,70 +235,30 @@ describe('Loaded: a dead letter, every attempt the same', () => {
     ).toEqual(['/public/src/dev-ops/views/dev-ops.css'])
   })
 
-  test('Details: the prototype’s facts, in its order', async () => {
+  test('Details: the prototype’s facts, the deletion date after Created', async () => {
     const { $ } = await view()
 
     expect(facts($)).toEqual([
       ['Queue', 'Outbox'],
       ['Created', '13 Oct 2026 14:53'],
-      [
-        'Logs',
-        'OpenSearch (opens in a new tab) 80fb392b3aa416e9e7868fdd3e628dd5'
-      ],
-      ['Application', 'ref-e2e-005'],
-      ['Deletion date', '2 Feb 2027']
+      ['Deletion date', '2 Feb 2027 00:00'],
+      ['Logs', 'OpenSearch (opens in a new tab)'],
+      ['Application', 'ref-e2e-005']
     ])
     expect(by($, 'event-details').find('a').eq(1).attr('href')).toBe(
       '/dev-ops/applications/woodland/ref-e2e-005'
     )
     expect(by($, 'event-logs').attr('target')).toBe('_blank')
+    expect(by($, 'event-details').find('gpa-copy')).toHaveLength(0)
   })
 
-  test('Attempts: 5 of 5, all failed with the same error, the error and its stack in one block', async () => {
+  test('Overview: the payload and Details, with no History', async () => {
     const { $ } = await view()
 
-    expect(textOf($, 'event-attempts-count')).toBe('5 of 5')
-    expect(textOf($, 'event-attempts-lead')).toBe(
-      'All failed with the same error'
-    )
-    expect(
-      spaced(by($, 'event-attempts').find('.gpa-inline').first().html())
-    ).toBe('All failed with the same error the last at 13 Oct 2026 14:53:24')
-    expect(by($, 'event-last-error').find('pre').text()).toBe(
-      stack.split('\n').join('')
-    )
-    expect(by($, 'event-last-error').attr('class')).toContain('gpa-maxh-200')
-    expect(by($, 'event-last-error').attr('class')).toContain('gpa-code-plain')
-  })
-
-  test('Events with this error: its queue’s dead letters with this error’s key, as Top errors counts them, any search held cleared', async () => {
-    const { $ } = await view()
-
-    expect(textOf($, 'event-errors-link')).toBe('Events with this error')
-    expect(by($, 'event-errors-link').attr('href')).toBe(
-      '/dev-ops/events/gas?queue=outbox&status=DEAD_LETTER&error=Error%3A+Application+with+clientRef+%3Cv%3E+not+found&clear=all'
-    )
-  })
-
-  test('a dead letter that recorded no error: its own words, opening its queue’s dead letters with none', async () => {
-    given(detail({ lastError: null, errorKey: 'No error recorded' }))
-
-    const { $ } = await view()
-
-    expect(textOf($, 'event-errors-link')).toBe(
-      'Dead letters with no recorded error'
-    )
-    expect(by($, 'event-errors-link').attr('href')).toBe(
-      '/dev-ops/events/gas?queue=outbox&status=DEAD_LETTER&error=No+error+recorded&clear=all'
-    )
-  })
-
-  test('no error key from GAS: no link, as the name alone can’t match the dead letters exactly', async () => {
-    given(detail({ errorKey: undefined }))
-
-    const { $ } = await view()
-
-    expect(by($, 'event-errors-link')).toHaveLength(0)
+    expect(by($, 'event-payload')).toHaveLength(1)
+    expect(by($, 'event-details')).toHaveLength(1)
+    expect($('.gpa-timeline')).toHaveLength(0)
+    expect(by($, 'event-history')).toHaveLength(0)
   })
 
   test('with no back, it goes back to its service’s Events, whether or not the catalogue lists it', async () => {
@@ -335,55 +287,6 @@ describe('Loaded: a dead letter, every attempt the same', () => {
     )
   })
 
-  test('Show each attempt: "Attempt 1" … "Attempt 5, the last", each with the gap since the one before', async () => {
-    const { $ } = await view()
-
-    expect(textOf($, 'event-attempts-toggle')).toBe('Show each attempt')
-    expect(attemptRows($)).toEqual([
-      {
-        title: 'Attempt 1',
-        meta: '14:53:22.635, 238ms after it was created',
-        tone: 'gpa-timeline-mark gpa-dot-warning',
-        content: ''
-      },
-      {
-        title: 'Attempt 2',
-        meta: '14:53:23.177, 542ms after attempt 1',
-        tone: 'gpa-timeline-mark gpa-dot-warning',
-        content: ''
-      },
-      {
-        title: 'Attempt 3',
-        meta: '14:53:23.455, 278ms after attempt 2',
-        tone: 'gpa-timeline-mark gpa-dot-warning',
-        content: ''
-      },
-      {
-        title: 'Attempt 4',
-        meta: '14:53:23.733, 278ms after attempt 3',
-        tone: 'gpa-timeline-mark gpa-dot-warning',
-        content: ''
-      },
-      {
-        title: 'Attempt 5, the last',
-        meta: '14:53:24.011, 278ms after attempt 4',
-        tone: 'gpa-timeline-mark gpa-dot-danger',
-        content: ''
-      }
-    ])
-  })
-
-  test('the clock is the chosen zone’s', async () => {
-    const { $ } = await view(fromList, 'uk')
-
-    expect(attemptRows($)[0].meta).toBe(
-      '15:53:22.635, 238ms after it was created'
-    )
-    expect(by($, 'event-attempt').first().find('time').attr('title')).toBe(
-      '13 Oct 2026 15:53:22 BST'
-    )
-  })
-
   test('Payload: the stored JSON, Copy and Edit payload', async () => {
     const { $ } = await view()
 
@@ -403,7 +306,6 @@ describe('Loaded: a dead letter, every attempt the same', () => {
     expect(flat(by($, 'event-edit').text())).toBe('Edit')
     expect(by($, 'event-edit').attr('aria-label')).toBe('Edit payload')
     expect(by($, 'event-edited')).toHaveLength(0)
-    expect(by($, 'event-original-toggle')).toHaveLength(0)
   })
 
   test('the dialogs are on the page, closed, for the buttons to open', async () => {
@@ -427,56 +329,8 @@ describe('Times from the address', () => {
   })
 })
 
-describe('Attempts: different errors', () => {
-  const mixed = () =>
-    detail({
-      attemptHistory: attempts.map((a, index) =>
-        index < 3
-          ? {
-              ...a,
-              message: 'Request failed with status code 503',
-              stack:
-                'Error: Request failed with status code 503\n    at x (/y.js:1:1)'
-            }
-          : a
-      )
-    })
-
-  test('the last error, from attempt 5; each other error with its own stack; the rest the same as the last', async () => {
-    given(mixed())
-
-    const { $ } = await view()
-
-    expect(textOf($, 'event-attempts-lead')).toBe(
-      'The last error, from attempt 5'
-    )
-
-    const rows = attemptRows($)
-
-    expect(
-      flat(
-        by($, 'event-attempt')
-          .first()
-          .find('.gpa-timeline-content > .gpa-stack > span')
-          .text()
-      )
-    ).toBe('Error: Request failed with status code 503')
-    expect(flat(by($, 'event-attempt').first().find('summary').text())).toBe(
-      'Stack trace'
-    )
-    expect(rows[3].content).toBe('Same as the last error')
-    expect(rows[4].content).toBe('')
-    expect(
-      by($, 'event-attempt').first().find('.gpa-text-danger.gpa-mono')
-    ).toHaveLength(1)
-    expect(
-      by($, 'event-attempt').first().find('gpa-disclosure pre').text()
-    ).toContain('at x (/y.js:1:1)')
-  })
-})
-
 describe('Edited and previously purged', () => {
-  test('Resubmitted, no actions, 0 of 5 with the redrive waiting for the poller', async () => {
+  test('Resubmitted and no actions: no redrive, edit or earlier purge in Details', async () => {
     given(editedAndPurged())
 
     const { $ } = await view()
@@ -484,41 +338,22 @@ describe('Edited and previously purged', () => {
     expect(textOf($, 'event-status')).toBe('Resubmitted')
     expect(by($, 'event-purge')).toHaveLength(0)
     expect(by($, 'event-redrive')).toHaveLength(0)
-    expect(textOf($, 'event-attempts-count')).toBe('0 of 5')
-    expect(textOf($, 'event-redriven')).toBe(
-      'Redriven 4 Nov 2026 10:13 by alex — waiting for GAS’s poller. No attempts since.'
-    )
-    expect(by($, 'event-attempts').text()).toContain(
-      'Before the redrive, all 5 attempts failed with:'
-    )
-    expect(by($, 'event-errors-link')).toHaveLength(0)
-    expect(by($, 'event-no-attempts-since-edit')).toHaveLength(0)
+    expect(facts($).map(([label]) => label)).toEqual([
+      'Queue',
+      'Created',
+      'Deletion date',
+      'Logs',
+      'Application'
+    ])
   })
 
-  test('the Edited badge, the facts of the edit, the purge and the redrive, and the payload before the first edit', async () => {
+  test('the Edited badge stays, with no Edit', async () => {
     given(editedAndPurged())
 
     const { $ } = await view()
 
     expect(textOf($, 'event-edited')).toBe('Edited')
     expect(by($, 'event-edit')).toHaveLength(0)
-    expect(facts($).slice(5)).toEqual([
-      ['Last redrive', '4 Nov 2026 10:13 by alex'],
-      [
-        'Payload edited',
-        '4 Nov 2026 10:12 by alex “clientRef pointed at the withdrawn application.”'
-      ],
-      ['Previously purged', '3 Nov 2026 16:40 by alex: Payload is broken']
-    ])
-    expect(textOf($, 'event-original-toggle')).toBe(
-      'Show the payload before the first edit'
-    )
-    expect(by($, 'event-original').find('pre').text()).toContain(
-      '"ref-e2e-005"'
-    )
-    expect(
-      by($, 'event-original').find('pre').hasClass('gpa-code-coloured')
-    ).toBe(true)
   })
 })
 
@@ -529,22 +364,33 @@ describe('Purged', () => {
       statusLabel: 'Purged',
       statusRole: 'neutral',
       purgeDeletionDate: null,
-      lastPurge: {
-        at: '2026-11-04T09:00:00.000Z',
-        by: 'alex',
-        reasonCode: 'SENT_IN_ERROR',
-        note: 'Duplicate.'
-      }
+      history: [
+        {
+          kind: 'purged',
+          at: '2026-11-04T09:00:00.000Z',
+          by: 'alex',
+          reasonCode: 'SENT_IN_ERROR',
+          note: 'Duplicate.'
+        }
+      ]
     })
 
-  test('Redrive only; the purge is a fact; the redrive dialog says what redriving brings back', async () => {
+  test('Redrive only; the purge is a fact after the deletion date; the redrive dialog says what redriving brings back', async () => {
     given(purged())
 
     const { $ } = await view()
 
     expect(by($, 'event-purge')).toHaveLength(0)
     expect(by($, 'event-redrive')).toHaveLength(1)
-    expect(facts($).at(-1)).toEqual([
+    expect(facts($).map(([label]) => label)).toEqual([
+      'Queue',
+      'Created',
+      'Deletion date',
+      'Purged',
+      'Logs',
+      'Application'
+    ])
+    expect(facts($)[3]).toEqual([
       'Purged',
       '4 Nov 2026 09:00 by alex: Sent in error “Duplicate.”'
     ])
@@ -567,77 +413,122 @@ describe('Purged', () => {
       expect($('#redrive-dialog, #purge-dialog')).toHaveLength(0)
       expect(by($, 'event-payload-editor')).toHaveLength(0)
       expect(by($, 'event-payload')).toHaveLength(1)
-      expect(facts($).at(-1)?.[0]).toBe('Purged')
+      expect(facts($)[3][0]).toBe('Purged')
     }
   )
 })
 
+describe('successive actions whose times run backwards, the last appended served first', () => {
+  const ada = '2026-11-04T09:00:00.100Z'
+  const grace = '2026-11-04T09:00:00.050Z'
+
+  const editBy = (by: string, at: string): EventHistoryEntry => ({
+    kind: 'payload-edited',
+    at,
+    by,
+    note: 'fix',
+    before: null,
+    after: null
+  })
+
+  const purgeBy = (by: string, at: string): EventHistoryEntry => ({
+    kind: 'purged',
+    at,
+    by,
+    reasonCode: 'SENT_IN_ERROR',
+    note: null
+  })
+
+  test('two edits: the Edited badge stays, and the redrive dialog names Grace', async () => {
+    given(detail({ history: [editBy('Grace', grace), editBy('Ada', ada)] }))
+
+    const { $ } = await view()
+
+    expect(textOf($, 'event-edited')).toBe('Edited')
+    expect(textOf($, 'redrive-edited')).toBe(
+      'It will use the payload edited by Grace on 4 Nov 2026 09:00, not the original.'
+    )
+  })
+
+  test('Ada redrives, an edit follows, then Grace redrives: no edited line', async () => {
+    given(
+      detail({
+        history: [
+          { kind: 'redriven', at: grace, by: 'Grace' },
+          editBy('Ada', '2026-11-04T09:00:00.075Z'),
+          { kind: 'redriven', at: ada, by: 'Ada' }
+        ]
+      })
+    )
+
+    const { $ } = await view()
+
+    expect(by($, 'redrive-edited')).toHaveLength(0)
+  })
+
+  test('two purges with a redrive between: the Purged fact and the redrive dialog name Grace', async () => {
+    given(
+      detail({
+        status: 'PURGED',
+        statusLabel: 'Purged',
+        statusRole: 'neutral',
+        purgeDeletionDate: null,
+        history: [
+          purgeBy('Grace', grace),
+          { kind: 'redriven', at: '2026-11-04T09:00:00.075Z', by: 'Ada' },
+          purgeBy('Ada', ada)
+        ]
+      })
+    )
+
+    const { $ } = await view()
+
+    expect(facts($)[3]).toEqual([
+      'Purged',
+      '4 Nov 2026 09:00 by Grace: Sent in error'
+    ])
+    expect(textOf($, 'redrive-purged')).toBe(
+      'It was purged on 4 Nov 2026 by Grace. Redriving brings it back to the queue; the purge stays in its history.'
+    )
+  })
+})
+
 describe('the states without actions', () => {
-  test('Completed: no attempts card, no actions', async () => {
+  test('Completed: no actions', async () => {
     given(
       detail({
         status: 'COMPLETED',
         statusLabel: 'Completed',
         statusRole: 'success',
-        attemptHistory: [],
-        lastError: null,
         purgeDeletionDate: null
       })
     )
 
     const { $ } = await view()
 
-    expect(by($, 'event-attempts')).toHaveLength(0)
     expect(by($, 'event-purge')).toHaveLength(0)
     expect(by($, 'event-redrive')).toHaveLength(0)
     expect(by($, 'event-edit')).toHaveLength(0)
     expect($('#redrive-dialog, #purge-dialog')).toHaveLength(0)
   })
 
-  test('more attempts than the maximum: the count alone, never a fraction over one', async () => {
-    given(
-      detail({
-        attempts: '6/5',
-        attemptHistory: [...attempts, attempts[4]]
-      })
-    )
-
-    const { $ } = await view()
-
-    expect(textOf($, 'event-attempts-count')).toBe('6')
-  })
-
-  test('Failed, still retrying: its attempts so far, none of them the last, and no actions (the service’s gate)', async () => {
+  test('Failed, still retrying: no actions (the service’s gate)', async () => {
     given(
       detail({
         status: 'FAILED',
         statusLabel: 'Failed',
         statusRole: 'warning',
         attempts: '2/5',
-        attemptHistory: attempts.slice(0, 2),
         purgeDeletionDate: null
       })
     )
 
     const { $ } = await view()
 
-    expect(textOf($, 'event-attempts-count')).toBe('2 of 5')
-    expect(attemptRows($).map(({ title }) => title)).toEqual([
-      'Attempt 1',
-      'Attempt 2'
-    ])
     expect(by($, 'event-status').find('.gpa-dot').attr('class')).toContain(
       'gpa-dot-danger'
     )
     expect(by($, 'event-redrive')).toHaveLength(0)
-  })
-
-  test('no revision from the service: no Edit payload', async () => {
-    given(detail({ payloadRevision: null }))
-
-    const { $ } = await view()
-
-    expect(by($, 'event-edit')).toHaveLength(0)
   })
 
   test('no trace, no record, no deletion date: those facts are left out', async () => {
@@ -651,8 +542,6 @@ describe('the states without actions', () => {
   test('CW’s inbox event: a case, and CW named', async () => {
     given(
       detail({
-        service: 'caseworking',
-        box: 'inbox',
         record: { kind: 'case', code: 'woodland', ref: 'ref-e2e-019' }
       })
     )
@@ -661,7 +550,7 @@ describe('the states without actions', () => {
 
     expect(textOf($, 'event-back')).toBe('Back to Events')
     expect(facts($)[0]).toEqual(['Queue', 'Inbox'])
-    expect(facts($)[3]).toEqual(['Case', 'ref-e2e-019'])
+    expect(facts($)[4]).toEqual(['Case', 'ref-e2e-019'])
     expect(textOf($, 'redrive-unchanged')).toBe(
       'Nothing has changed since it failed. If the cause hasn’t been fixed in CW, it will fail again.'
     )
@@ -763,6 +652,15 @@ describe('Unavailable, timed out, not found', () => {
 })
 
 describe('the redrive dialog', () => {
+  const edit = (at: string): EventHistoryEntry => ({
+    kind: 'payload-edited',
+    at,
+    by: 'alex.k',
+    note: 'fix',
+    before: null,
+    after: null
+  })
+
   test('without a script, the address opens it: what happens, and that a failing event will fail again', async () => {
     const { $ } = await view(`${fromList}&confirm=redrive`)
 
@@ -795,16 +693,6 @@ describe('the redrive dialog', () => {
     expect(dialog.find('.gpa-dialog-close').attr('href')).toBe(fromList)
   })
 
-  test('an attempt count that doesn’t read as made/allowed: it goes back in the queue, with no number of tries', async () => {
-    given(detail({ attempts: 'unknown' }))
-
-    const { $ } = await view(`${fromList}&confirm=redrive`)
-
-    expect(
-      flat(by($, 'redrive-dialog').find('.gpa-text-default').first().text())
-    ).toBe('It goes back in the queue.')
-  })
-
   test('the form posts the page to go back to, and Redrive submits it with a spinner', async () => {
     const { $ } = await view()
 
@@ -821,7 +709,7 @@ describe('the redrive dialog', () => {
   test('an edit not yet redriven: it says the edited payload is used, not that it will fail again', async () => {
     given(
       detail({
-        lastEdit: { at: '2026-10-14T08:00:00.000Z', by: 'alex.k', note: 'fix' }
+        history: [edit('2026-10-14T08:00:00.000Z')]
       })
     )
 
@@ -836,8 +724,18 @@ describe('the redrive dialog', () => {
   test('an edit redriven that failed again: it will fail again, with no edited note', async () => {
     given(
       detail({
-        lastEdit: { at: '2026-10-13T14:00:00.000Z', by: 'alex.k', note: 'fix' },
-        lastRedrive: { at: '2026-10-13T14:30:00.000Z', by: 'alex.k' }
+        history: [
+          {
+            kind: 'attempt',
+            at: '2026-10-13T14:53:24.011Z',
+            number: 2,
+            name: 'Error',
+            message,
+            stack
+          },
+          { kind: 'redriven', at: '2026-10-13T14:30:00.000Z', by: 'alex.k' },
+          edit('2026-10-13T14:00:00.000Z')
+        ]
       })
     )
 
@@ -1002,6 +900,15 @@ describe('editing the payload', () => {
     expect($('[autofocus]')).toHaveLength(0)
   })
 
+  test('an address that asks for the editor and History opens the editor, on the Overview', async () => {
+    const { $ } = await view(`${historyPath}&edit=payload`)
+
+    expect(by($, 'event-payload-editor')).toHaveLength(1)
+    expect(by($, 'event-history')).toHaveLength(0)
+    expect(tabsOf($).map(({ current }) => current)).toEqual([true, false])
+    expect(by($, 'event-discard').attr('href')).toBe(fromList)
+  })
+
   test('the editor isn’t opened over a dialog the address asks for', async () => {
     const { $ } = await view(`${fromList}&edit=payload&confirm=redrive`)
 
@@ -1021,20 +928,297 @@ test('Try again on an event that couldn’t be loaded keeps the page it was open
   expect(by($, 'event-retry').attr('href')).toBe(fromList)
 })
 
-test('an empty error message isn’t the same as another', async () => {
-  given(
-    detail({
-      attemptHistory: [
-        attempt('2026-10-13T14:53:22.635Z', { message: '' }),
-        attempt('2026-10-13T14:53:24.011Z')
-      ],
-      attempts: '2/5'
-    })
+test('Try again on History that couldn’t be loaded keeps History', async () => {
+  vi.mocked(getEventUseCase).mockResolvedValue({
+    outcome: 'timed-out',
+    event: null,
+    failure: { kind: 'timed-out' }
+  })
+
+  const { $ } = await view(historyPath)
+
+  expect(by($, 'event-retry').attr('href')).toBe(historyPath)
+})
+
+const served = (overrides: Partial<EventDetail> = {}) =>
+  detail({
+    history: [
+      { kind: 'dead-lettered', at: '2026-10-13T14:53:24.011Z' },
+      {
+        kind: 'attempt',
+        at: '2026-10-13T14:53:24.011Z',
+        number: 2,
+        name: 'Error',
+        message,
+        stack
+      },
+      {
+        kind: 'attempt',
+        at: '2026-10-13T14:53:23.177Z',
+        number: 1,
+        name: 'TypeError',
+        message: 'x is undefined',
+        stack: null
+      },
+      { kind: 'received', at: '2026-10-13T14:53:22.397Z' }
+    ],
+    ...overrides
+  })
+
+describe('the tabs', () => {
+  test('Overview and History, each keeping the list it goes back to; History counts its entries', async () => {
+    given(served())
+
+    const { $ } = await view()
+
+    expect($('nav.gpa-tabs').attr('aria-label')).toBe('Event')
+    expect(tabsOf($)).toEqual([
+      { text: 'Overview', href: fromList, current: true },
+      { text: 'History4', href: historyPath, current: false }
+    ])
+    expect(flat($('nav.gpa-tabs a').eq(1).find('.gpa-count').text())).toBe('4')
+  })
+
+  test('?tab=history opens History, with no Details beside it, and the actions keep the tab', async () => {
+    const { $, statusCode } = await view(historyPath)
+
+    expect(statusCode).toBe(statusCodes.ok)
+    expect(tabsOf($).map(({ current }) => current)).toEqual([false, true])
+    expect(by($, 'event-history')).toHaveLength(1)
+    expect(by($, 'event-payload')).toHaveLength(0)
+    expect(by($, 'event-details')).toHaveLength(0)
+    expect(by($, 'event-redrive').attr('href')).toBe(
+      `${historyPath}&confirm=redrive`
+    )
+    expect(by($, 'event-purge').attr('href')).toBe(
+      `${historyPath}&confirm=purge`
+    )
+    expect(closeHrefOf($, 'redrive-dialog')).toBe(historyPath)
+    expect($('#redrive-form input[name="tab"]').val()).toBe('history')
+    expect($('#purge-form input[name="tab"]').val()).toBe('history')
+  })
+
+  test.each(['nonsense', 'overview', 'HISTORY', ''])(
+    'tab=%s opens the Overview',
+    async (tab) => {
+      const { $, statusCode } = await view(`${fromList}&tab=${tab}`)
+
+      expect(statusCode).toBe(statusCodes.ok)
+      expect(tabsOf($).map(({ current }) => current)).toEqual([true, false])
+      expect(by($, 'event-payload')).toHaveLength(1)
+      expect($('#redrive-form input[name="tab"]').val()).toBe('')
+    }
   )
 
-  const { $ } = await view()
+  test('a tab too long to be one is refused', async () => {
+    const { statusCode } = await view(`${fromList}&tab=${'x'.repeat(33)}`)
 
-  expect(textOf($, 'event-attempts-lead')).toBe(
-    'The last error, from attempt 2'
-  )
+    expect(statusCode).toBe(statusCodes.badRequest)
+  })
+
+  test('without a script, the tabs are links and History is drawn by the server', async () => {
+    given(served())
+
+    const { $ } = await view(historyPath)
+
+    expect($('gpa-tabs, [role="tablist"]')).toHaveLength(0)
+    expect(by($, 'event-history-entry').length).toBeGreaterThan(0)
+    expect(by($, 'event-history').find('[hidden]')).toHaveLength(0)
+    expect(by($, 'event-history').find('details, gpa-disclosure')).toHaveLength(
+      0
+    )
+  })
+})
+
+describe('History', () => {
+  test('one untitled card holding a History timeline, time first, newest first, as GAS serves it', async () => {
+    given(served())
+
+    const { $ } = await view(historyPath)
+
+    expect(by($, 'event-history').find('.gpa-card-head')).toHaveLength(0)
+    expect(
+      by($, 'event-history').find('ol.gpa-timeline').attr('aria-label')
+    ).toBe('History')
+    expect(
+      by($, 'event-history')
+        .find('ol.gpa-timeline')
+        .hasClass('gpa-timeline-meta-first')
+    ).toBe(true)
+    expect(historyRows($)).toEqual([
+      {
+        meta: '13 Oct 2026 14:53:24',
+        title: 'Marked as a dead letter',
+        mark: 'gpa-timeline-mark has-icon gpa-timeline-mark-warning',
+        content: ''
+      },
+      {
+        meta: '13 Oct 2026 14:53:24.011',
+        title: 'Attempt 2 failed',
+        mark: 'gpa-timeline-mark has-icon gpa-timeline-mark-danger',
+        content: flat(stack)
+      },
+      {
+        meta: '13 Oct 2026 14:53:23.177',
+        title: 'Attempt 1 failed',
+        mark: 'gpa-timeline-mark has-icon gpa-timeline-mark-danger',
+        content: 'TypeError: x is undefined'
+      },
+      {
+        meta: '13 Oct 2026 14:53:22',
+        title: 'Received',
+        mark: 'gpa-timeline-mark has-icon gpa-timeline-mark-neutral',
+        content: ''
+      }
+    ])
+    expect(tabsOf($)[1].text).toBe('History4')
+  })
+
+  test('an attempt’s title is only for screen readers, and its error is a wrapped stack block with no line numbers', async () => {
+    given(served())
+
+    const { $ } = await view(historyPath)
+    const attempt = by($, 'event-history-entry').eq(1)
+
+    expect(attempt.find('.gpa-timeline-title > .gpa-vh').text()).toBe(
+      'Attempt 2 failed'
+    )
+    expect(attempt.find('.gpa-code-wrap')).toHaveLength(1)
+    expect(attempt.find('.gpa-code-gutter, .gpa-code-num')).toHaveLength(0)
+    expect(attempt.find('[aria-label="Attempt 2: error"]')).toHaveLength(1)
+    expect(attempt.find('.gpa-code-msg').text()).toBe(`Error: ${message}`)
+  })
+
+  test('who, the reason and the note break inside a long word, as Details does, and are escaped', async () => {
+    const who = `<i>${'a'.repeat(60)}</i>`
+    const note = 'b'.repeat(500)
+
+    given(
+      served({
+        history: [
+          {
+            kind: 'purged',
+            at: '2026-11-03T16:40:00.000Z',
+            by: who,
+            reasonCode: 'SENT_IN_ERROR',
+            note
+          },
+          {
+            kind: 'payload-edited',
+            at: '2026-11-03T16:39:00.000Z',
+            by: who,
+            note,
+            before: null,
+            after: null
+          }
+        ]
+      })
+    )
+
+    const { $ } = await view(historyPath)
+
+    expect(
+      by($, 'event-history')
+        .find('.gpa-break')
+        .toArray()
+        .map((el) => $(el).text())
+    ).toEqual([
+      `Purged by ${who}`,
+      'Sent in error',
+      `“${note}”`,
+      `Payload edited by ${who}`,
+      `“${note}”`
+    ])
+  })
+
+  test('attempt times are in the chosen zone', async () => {
+    given(served())
+
+    const { $ } = await view(historyPath, 'uk')
+
+    expect(historyRows($)[1].meta).toBe('13 Oct 2026 15:53:24.011')
+    expect(by($, 'event-history-entry').eq(1).find('time').attr('title')).toBe(
+      '13 Oct 2026 15:53:24 BST'
+    )
+  })
+
+  test('a purge, an edit with its diff, a redrive and a delivery', async () => {
+    given(
+      served({
+        status: 'COMPLETED',
+        statusLabel: 'Completed',
+        statusRole: 'success',
+        history: [
+          { kind: 'delivered', at: '2026-11-04T10:14:00.000Z' },
+          { kind: 'redriven', at: '2026-11-04T10:13:00.000Z', by: 'alex' },
+          {
+            kind: 'payload-edited',
+            at: '2026-11-04T10:12:00.000Z',
+            by: 'alex',
+            note: 'clientRef pointed at the withdrawn application.',
+            before: { clientRef: 'ref-e2e-005' },
+            after: { clientRef: 'ref-e2e-005-r2' }
+          },
+          {
+            kind: 'purged',
+            at: '2026-11-03T16:40:00.000Z',
+            by: 'alex',
+            reasonCode: 'SENT_IN_ERROR',
+            note: 'Duplicate.'
+          }
+        ]
+      })
+    )
+
+    const { $ } = await view(historyPath)
+    const rows = historyRows($)
+
+    expect(rows.map(({ title }) => title)).toEqual([
+      'Delivered',
+      'Redriven by alex',
+      'Payload edited by alex',
+      'Purged by alex'
+    ])
+    expect(rows.map(({ mark }) => mark?.split('-').at(-1))).toEqual([
+      'success',
+      'info',
+      'info',
+      'neutral'
+    ])
+    expect(rows[3].content).toBe('Sent in error“Duplicate.”')
+
+    const edit = by($, 'event-history-entry').eq(2)
+
+    expect(flat(edit.find('.gpa-timeline-content').text())).toMatch(
+      /^“clientRef pointed at the withdrawn application.”/
+    )
+    expect(edit.find('.gpa-diff-line.is-del .gpa-diff-text').text()).toContain(
+      '"ref-e2e-005"'
+    )
+    expect(edit.find('.gpa-diff-line.is-add .gpa-diff-text').text()).toContain(
+      '"ref-e2e-005-r2"'
+    )
+  })
+
+  test('an edit whose payload before wasn’t kept: its note, and no diff', async () => {
+    given(
+      served({
+        history: [
+          {
+            kind: 'payload-edited',
+            at: '2026-11-04T10:12:00.000Z',
+            by: 'alex',
+            note: 'Fixed.',
+            before: null,
+            after: null
+          }
+        ]
+      })
+    )
+
+    const { $ } = await view(historyPath)
+
+    expect(historyRows($)[0].content).toBe('“Fixed.”')
+    expect(by($, 'event-history').find('.gpa-diff')).toHaveLength(0)
+  })
 })

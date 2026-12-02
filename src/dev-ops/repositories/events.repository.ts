@@ -6,39 +6,18 @@ export type BadgeRole = 'neutral' | 'info' | 'warning' | 'success' | 'error'
 export type EventService = 'gas' | 'caseworking'
 export type EventBox = 'inbox' | 'outbox'
 
-export interface EventLastError {
-  name: string
-  message: string
-  at: string | null
-}
-
-export interface StatusDisplay {
-  statusLabel: string
-  statusRole: BadgeRole
-  statusRetrying: boolean
-}
-
-export interface Event extends StatusDisplay {
+export interface EventRow {
   service: EventService
   box: EventBox
   id: string
   eventId: string
   type: string
   status: string
+  statusLabel: string
+  statusRole: BadgeRole
   createdAt: string
-}
-
-export interface EventRow extends Event {
   latency: string | null
   latencyTitle: string
-}
-
-export interface EventWithAttempts extends Event {
-  attempts: string
-  targetTopic: string | null
-  lastError: EventLastError | null
-  /** The error as Top errors keys it; absent from a service that doesn't send it yet. */
-  errorKey?: string | null
 }
 
 export interface SourceError {
@@ -46,7 +25,7 @@ export interface SourceError {
 }
 
 export interface EventAttempt {
-  at: string | null
+  at: string
   name: string
   message: string
   stack: string | null
@@ -59,48 +38,57 @@ export interface EventRecord {
   ref: string
 }
 
-export interface EventDetail extends EventWithAttempts {
-  /** The name stamped on the row, as its list shows it; null on a row not yet stamped. */
-  eventType: string | null
-  attemptHistory: EventAttempt[]
-  payload: unknown
-  segregationRef?: string | null
-  traceId?: string | null
-  completionDate: string | null
+export interface EventDetail {
+  eventId: string
+  status: string
+  statusLabel: string
+  statusRole: BadgeRole
+  createdAt: string
+  attempts: string
+  /** The name stamped on the row, as its list shows it. */
+  eventType: string
+  payload: Record<string, unknown>
+  traceId: string | null
   /** Only a row the database is scheduled to delete has one. */
-  expiresAt?: string | null
+  expiresAt: string | null
   /** Sent only on a dead letter the owning service is willing to purge, so its presence gates the Purge button. */
-  purgeDeletionDate?: string | null
+  purgeDeletionDate: string | null
   /** Sent only on an event that can't be redriven or edited once purged. */
   purgeIsFinal?: true
-  lastResubmissionDate: string | null
-  lastRedrive: EventLastRedrive | null
-  /** The one purge this row remembers, kept through a later redrive. */
-  lastPurge?: EventLastPurge | null
-  /** Sent only by an owning service that can edit the payload, so its presence gates the Edit button. */
-  payloadRevision?: number | null
-  lastEdit?: EventLastEdit | null
-  /** The payload as it was before the first edit, kept for as long as the row is. */
-  originalPayload?: unknown
-  /** False when a JSON round trip would change a stored value; null when the service can't tell. */
-  payloadIsPlainJson?: boolean | null
+  payloadRevision: number
+  /** False when a JSON round trip would change a stored value. */
+  payloadIsPlainJson: boolean
   /** Sent only where the owning service has the record. */
-  record?: EventRecord | null
+  record: EventRecord | null
+  /** Newest first, in the order things happened: compare entries by place, as pods' clocks can run backwards. */
+  history: EventHistoryEntry[]
 }
 
-export interface EventLastRedrive {
-  at: string | null
-  by: string
-}
+/** Around an edit; both null where the service didn't keep both. */
+type PayloadImages =
+  | { before: Record<string, unknown>; after: Record<string, unknown> }
+  | { before: null; after: null }
 
-export interface EventLastPurge extends EventLastRedrive {
-  reasonCode: string
-  note: string | null
-}
-
-export interface EventLastEdit extends EventLastRedrive {
-  note: string | null
-}
+/** One thing that happened to an event, as GAS tells it. */
+export type EventHistoryEntry =
+  | { kind: 'received' | 'delivered'; at: string }
+  /** Null where the time of a death was never recorded. */
+  | { kind: 'dead-lettered'; at: string | null }
+  | ({ kind: 'attempt'; number: number } & EventAttempt)
+  | {
+      kind: 'purged'
+      at: string
+      by: string
+      reasonCode: string
+      note: string | null
+    }
+  | ({
+      kind: 'payload-edited'
+      at: string
+      by: string
+      note: string
+    } & PayloadImages)
+  | { kind: 'redriven'; at: string; by: string }
 
 export interface EventKey {
   service: EventService
@@ -108,7 +96,7 @@ export interface EventKey {
   id: string
 }
 
-export const toEventKeyPath = ({ service, box, id }: EventKey): string =>
+const toEventKeyPath = ({ service, box, id }: EventKey): string =>
   `${encodeURIComponent(service)}/${encodeURIComponent(box)}/${encodeURIComponent(id)}`
 
 const toPath = (key: EventKey): string =>

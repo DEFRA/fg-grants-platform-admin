@@ -4,7 +4,7 @@ import type {
 } from '../repositories/events.repository.ts'
 import type { PayloadEditStep, PayloadSubmission } from './edit-payload-step.ts'
 import { toSubmittedStep } from './edit-payload-step.ts'
-import { canEditEvent, toEventState } from './event-state.ts'
+import { toEventState } from './event-state.ts'
 import type { EventResult } from './get-event.use-case.ts'
 import { getEventUseCase } from './get-event.use-case.ts'
 
@@ -31,7 +31,7 @@ export const toPayloadDecision = (
     return { kind: 'unread' }
   }
 
-  if (!canEditEvent(event, toEventState(event))) {
+  if (!toEventState(event).redrivable) {
     return { kind: 'conflict', status: event.statusLabel }
   }
 

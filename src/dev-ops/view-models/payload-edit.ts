@@ -4,59 +4,19 @@ import type {
   EditProblem,
   PayloadEditStep
 } from '../use-cases/edit-payload-step.ts'
-import type {
-  EventDetail,
-  EventLastEdit
-} from '../use-cases/get-event.use-case.ts'
+import type { EventDetail } from '../use-cases/get-event.use-case.ts'
 import type { JsonFault } from '../use-cases/json-scan.ts'
 import { scanJson } from '../use-cases/json-scan.ts'
-import { isAfter } from './event-formats.ts'
-
-const lastEditOf = (event: EventDetail): EventLastEdit | null =>
-  event.lastEdit ?? null
-
-const redriveAtOf = (event: EventDetail): string | null =>
-  event.lastRedrive?.at ?? null
-
-/** An undated redrive predates the edits, so the edit is the newer of the two. */
-const isNewerThanRedrive = (
-  edit: EventLastEdit,
-  event: EventDetail
-): boolean => {
-  const redriveAt = redriveAtOf(event)
-
-  return redriveAt === null || isAfter(edit.at ?? '', redriveAt)
-}
 
 /** Edited, and not yet retried: the state the redrive dialog names. */
-export const isEditedSinceRedrive = (event: EventDetail): boolean => {
-  const edit = lastEditOf(event)
-
-  return edit !== null && isNewerThanRedrive(edit, event)
-}
-
-/** An undated edit is newer only than what is undated too, as against a redrive. */
-const attemptedAfter = (event: EventDetail, editAt: string | null): boolean =>
-  event.attemptHistory.some(
-    (attempt) =>
-      attempt.at !== null && (editAt === null || isAfter(attempt.at, editAt))
-  )
-
-/** No attempt has run on the payload as it now stands. */
-export const isEditedSinceAttempts = (event: EventDetail): boolean => {
-  const edit = lastEditOf(event)
-
-  return edit !== null && !attemptedAfter(event, edit.at)
-}
-
-/** Once the edit is redriven, the attempts card says so in its own words. */
-export const hasNoAttemptsSinceEdit = (event: EventDetail): boolean =>
-  isEditedSinceRedrive(event) && isEditedSinceAttempts(event)
+export const isEditedSinceRedrive = ({ history }: EventDetail): boolean =>
+  history.find(({ kind }) => kind === 'payload-edited' || kind === 'redriven')
+    ?.kind === 'payload-edited'
 
 /** Tall enough for the payload and two lines more, up to 24, then it scrolls. */
 const maxRows = 24
 
-export const toRows = (text: string): number =>
+const toRows = (text: string): number =>
   Math.min(text.split('\n').length + 2, maxRows)
 
 const missingPunctuation = 'Check for a missing comma, quote or brace.'
@@ -159,7 +119,3 @@ export const toReviewState = (
     ...new Set(scanJson(step.text).unsafeIntegers.map(({ line }) => line))
   ]
 })
-
-/** Only a service that looked and said no warns; `null` is a service that can't tell. */
-export const isNotPlainJson = (event: EventDetail): boolean =>
-  event.payloadIsPlainJson === false
