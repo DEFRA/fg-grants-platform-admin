@@ -35,7 +35,7 @@ describe('toLegacyAgreementsPage', () => {
 
     expect(page.alert).toEqual({
       tone: 'success',
-      title: 'All 1 Agreement are in GAS',
+      title: 'The 1 Agreement is in GAS',
       text: '0 imported, 1 already imported, 0 failed. Source and GAS match for every Agreement.'
     })
     expect(page.rows[0]).toMatchObject({
@@ -88,13 +88,32 @@ describe('toLegacyAgreementsPage', () => {
     ])
   })
 
-  test('shows a refusal', () => {
+  test('counts several Agreements in the success title', () => {
+    const page = reported([matching, { ...matching, agreementNumber: 'FPTT2' }])
+
+    expect(page.alert?.title).toBe('All 2 Agreements are in GAS')
+  })
+
+  test('warns when the source has no Agreements', () => {
+    const page = reported([])
+
+    expect(page.alert).toEqual({
+      tone: 'warning',
+      title: 'The source has no Agreements',
+      text: '0 imported, 0 already imported, 0 failed. Check the source before activating the grant.'
+    })
+  })
+
+  test('does not claim a failed import wrote nothing', () => {
     expect(
-      toLegacyAgreementsPage({ outcome: 'refused', message: 'No source' }).alert
+      toLegacyAgreementsPage({
+        outcome: 'failed',
+        message: 'GAS did not answer the import.'
+      }).alert
     ).toEqual({
       tone: 'danger',
-      title: 'The import did not run',
-      text: 'No source'
+      title: 'No report from the import',
+      text: 'GAS did not answer the import. It may have written before it stopped. Run it again to see what is in GAS: Agreements already imported are skipped.'
     })
   })
 })

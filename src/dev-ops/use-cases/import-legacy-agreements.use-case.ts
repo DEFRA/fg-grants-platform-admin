@@ -4,19 +4,20 @@ import { importLegacyAgreements } from '../repositories/legacy-agreements.reposi
 
 export type LegacyAgreementImportResult =
   | { outcome: 'reported'; report: LegacyAgreementImportReport }
-  | { outcome: 'refused'; message: string }
+  | { outcome: 'failed'; message: string }
 
 const messageOf = (error: unknown): string => {
   const body = errorBodyOf(error) as { message?: unknown } | undefined
 
   return typeof body?.message === 'string'
     ? body.message
-    : 'GAS did not answer the import. Nothing is known to have been written; run it again to see.'
+    : 'GAS did not answer the import.'
 }
 
 /**
  * Asks GAS to import the grant's legacy Agreements. A report comes back
- * whether or not anything was written; a refusal means GAS stopped first.
+ * whether or not anything was written. Without one the outcome is unknown:
+ * GAS may have written before it failed or the answer was lost.
  */
 export const importLegacyAgreementsUseCase = async (
   code: string,
@@ -28,6 +29,6 @@ export const importLegacyAgreementsUseCase = async (
       report: await importLegacyAgreements(code, actor)
     }
   } catch (error) {
-    return { outcome: 'refused', message: messageOf(error) }
+    return { outcome: 'failed', message: messageOf(error) }
   }
 }

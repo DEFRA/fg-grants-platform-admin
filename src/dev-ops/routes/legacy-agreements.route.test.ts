@@ -123,7 +123,7 @@ describe('legacy Agreements page', () => {
       'frps-private-beta',
       'Ada Lovelace'
     )
-    expect(shown.alert).toContain('All 1 Agreement are in GAS')
+    expect(shown.alert).toContain('The 1 Agreement is in GAS')
     expect(shown.rows).toEqual([
       [
         'FPTT123456789',
@@ -135,15 +135,43 @@ describe('legacy Agreements page', () => {
     ])
   })
 
-  test('shows why the import did not run', async () => {
+  test('shows only the latest report after two imports', async () => {
+    const post = (cookie?: string) =>
+      server.inject({
+        method: 'POST',
+        url: action,
+        auth: { strategy: 'session', credentials: operator },
+        headers: {
+          'sec-fetch-site': 'same-origin',
+          ...(cookie ? { cookie } : {})
+        }
+      })
+    vi.mocked(importLegacyAgreementsUseCase)
+      .mockResolvedValueOnce({ outcome: 'failed', message: 'First run' })
+      .mockResolvedValueOnce({ outcome: 'reported', report })
+
+    const first = await post()
+    const cookie = (first.headers['set-cookie'] as string[])[0].split(';')[0]
+    const second = await post(cookie)
+    const latest =
+      (second.headers['set-cookie'] as string[] | undefined)?.[0].split(
+        ';'
+      )[0] ?? cookie
+    const shown = await view(latest)
+
+    expect(shown.alert).toContain('The 1 Agreement is in GAS')
+    expect(shown.alert).not.toContain('First run')
+  })
+
+  test('shows why the import gave no report', async () => {
     vi.mocked(importLegacyAgreementsUseCase).mockResolvedValue({
-      outcome: 'refused',
+      outcome: 'failed',
       message: 'Legacy agreements source failed: FPTT1: agreement not found'
     })
 
     const { page: shown } = await runImport()
 
-    expect(shown.alert).toContain('The import did not run')
+    expect(shown.alert).toContain('No report from the import')
     expect(shown.alert).toContain(
       'Legacy agreements source failed: FPTT1: agreement not found'
     )

@@ -50,6 +50,11 @@ const toRow = (agreement: LegacyAgreementOutcome) => ({
 const plural = (count: number, noun: string) =>
   `${count} ${noun}${count === 1 ? '' : 's'}`
 
+const inGasTitle = (count: number) =>
+  count === 1
+    ? 'The 1 Agreement is in GAS'
+    : `All ${plural(count, 'Agreement')} are in GAS`
+
 const toReportAlert = (
   result: Extract<LegacyAgreementImportResult, { outcome: 'reported' }>
 ): Alert => {
@@ -64,10 +69,18 @@ const toReportAlert = (
     }
   }
 
+  if (agreements.length === 0) {
+    return {
+      tone: 'warning',
+      title: 'The source has no Agreements',
+      text: `${counts} Check the source before activating the grant.`
+    }
+  }
+
   return agreements.every(matches)
     ? {
         tone: 'success',
-        title: `All ${plural(agreements.length, 'Agreement')} are in GAS`,
+        title: inGasTitle(agreements.length),
         text: `${counts} Source and GAS match for every Agreement.`
       }
     : {
@@ -78,8 +91,12 @@ const toReportAlert = (
 }
 
 const toAlert = (result: LegacyAgreementImportResult): Alert =>
-  result.outcome === 'refused'
-    ? { tone: 'danger', title: 'The import did not run', text: result.message }
+  result.outcome === 'failed'
+    ? {
+        tone: 'danger',
+        title: 'No report from the import',
+        text: `${result.message} It may have written before it stopped. Run it again to see what is in GAS: Agreements already imported are skipped.`
+      }
     : toReportAlert(result)
 
 export const toLegacyAgreementsPage = (

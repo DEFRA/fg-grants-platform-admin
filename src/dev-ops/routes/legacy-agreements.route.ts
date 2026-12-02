@@ -35,6 +35,8 @@ export const importLegacyAgreementsRoute: ServerRoute = {
       legacyAgreementsCode,
       toActor(request)
     )
+    // Clear first: flash appends, and only the latest report should show.
+    request.yar.flash(legacyAgreementsResultKey)
     request.yar.flash(legacyAgreementsResultKey, result)
 
     return h.redirect(legacyAgreementsPath).code(seeOther)

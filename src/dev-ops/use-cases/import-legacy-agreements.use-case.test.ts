@@ -35,7 +35,7 @@ describe('importLegacyAgreementsUseCase', () => {
     await expect(
       importLegacyAgreementsUseCase('frps-private-beta')
     ).resolves.toEqual({
-      outcome: 'refused',
+      outcome: 'failed',
       message: 'Legacy agreements source failed'
     })
   })
@@ -46,9 +46,8 @@ describe('importLegacyAgreementsUseCase', () => {
     const result = await importLegacyAgreementsUseCase('frps-private-beta')
 
     expect(result).toEqual({
-      outcome: 'refused',
-      message:
-        'GAS did not answer the import. Nothing is known to have been written; run it again to see.'
+      outcome: 'failed',
+      message: 'GAS did not answer the import.'
     })
   })
 })
