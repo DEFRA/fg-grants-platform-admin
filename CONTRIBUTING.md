@@ -25,6 +25,9 @@ Don't share raw logs, HARs or database extracts with an assistant unless they ar
 ## If you find something
 
 **Secret or credential**: treat it as compromised, rotate it, and follow the [credential exposure process](https://defra.github.io/software-development-standards/processes/credential_exposure/).
+
+**Personal data**: report it immediately through the Defra incident reporting process. Don't report to the ICO yourself. Making the repo private or deleting it doesn't fix it.
+
 ## References
 
 - [Open code and data protection standards](https://defra.github.io/software-development-standards/standards/open_code_data_protection_standards/)
