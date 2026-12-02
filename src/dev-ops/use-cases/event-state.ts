@@ -6,7 +6,7 @@ export interface EventState {
   purged: boolean
   redrivenSinceAttempts: boolean
   waiting: boolean
-  /** GAS's gate: a dead letter, or a purged event, is redriven on asking. */
+  /** GAS's gate: a dead letter, or a purged event unless its purge is final, is redriven on asking. */
   redrivable: boolean
   /** GAS's gate: a dead letter it gives a deletion date for. */
   purgeable: boolean
@@ -44,7 +44,7 @@ export const toEventState = (event: EventDetail): EventState => {
     purged,
     redrivenSinceAttempts,
     waiting: !completed && !redrivenSinceAttempts,
-    redrivable: deadLetter || purged,
+    redrivable: deadLetter || (purged && !event.purgeIsFinal),
     purgeable: isPurgeable(event)
   }
 }

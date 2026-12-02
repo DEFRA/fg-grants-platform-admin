@@ -50,6 +50,7 @@ export interface BannerContext {
   allowed: number | null
   /** The event's deletion date, as a day. */
   deletionDay: string | null
+  purgeIsFinal: boolean
   canRedrive: boolean
 }
 
@@ -110,15 +111,19 @@ const redriveBanners: Record<RedriveOutcome, BannerFor> = {
     banner('danger', notRedriven, failed(notice, context))
 }
 
+const stillRedrive = ({ purgeIsFinal, deletionDay }: BannerContext): string => {
+  if (purgeIsFinal) {
+    return ''
+  }
+
+  return deletionDay === null
+    ? ' You can still redrive it.'
+    : ` You can still redrive it until ${deletionDay}.`
+}
+
 const purgeBanners: Record<PurgeOutcome, BannerFor> = {
-  purged: (_notice, { deletionDay }) =>
-    banner(
-      'info',
-      'Purged.',
-      deletionDay === null
-        ? 'It won’t be retried. You can still redrive it.'
-        : `It won’t be retried. You can still redrive it until ${deletionDay}.`
-    ),
+  purged: (_notice, context) =>
+    banner('info', 'Purged.', `It won’t be retried.${stillRedrive(context)}`),
   conflict: ({ status }) =>
     banner('warning', notPurged, nowIs(status, 'purged')),
   'not-found': (_notice, context) => banner('danger', notPurged, gone(context)),

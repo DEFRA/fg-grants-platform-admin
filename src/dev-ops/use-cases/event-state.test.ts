@@ -78,6 +78,32 @@ describe('toEventState', () => {
       }
     ],
     [
+      'a purged dead letter whose purge is final',
+      event({ status: 'PURGED', purgeIsFinal: true }),
+      {
+        completed: false,
+        deadLetter: false,
+        purged: true,
+        redrivenSinceAttempts: false,
+        waiting: true,
+        redrivable: false,
+        purgeable: false
+      }
+    ],
+    [
+      'a dead letter whose purge will be final',
+      event({ status: 'DEAD_LETTER', purgeIsFinal: true }),
+      {
+        completed: false,
+        deadLetter: true,
+        purged: false,
+        redrivenSinceAttempts: false,
+        waiting: true,
+        redrivable: true,
+        purgeable: false
+      }
+    ],
+    [
       'an event still being retried',
       event(),
       {

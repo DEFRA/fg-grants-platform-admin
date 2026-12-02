@@ -384,6 +384,76 @@ describe('Purge', () => {
     expect(toastsOf($)).toEqual([['info', 'Event purged']])
   })
 
+  const purgedForGood = () =>
+    detail({
+      status: 'PURGED',
+      statusLabel: 'Purged',
+      purgeDeletionDate: null,
+      purgeIsFinal: true
+    })
+
+  test('a final purge: the banner promises no redrive', async () => {
+    vi.mocked(findEvent).mockResolvedValue(purgedForGood())
+
+    const { $ } = await postAndFollow(`${path}/purge`, {
+      reasonCode: 'SENT_IN_ERROR'
+    })
+
+    expect(bannerOf($)).toEqual({
+      tone: 'info',
+      title: 'Purged.',
+      text: 'It won’t be retried.'
+    })
+    expect(toastsOf($)).toEqual([['info', 'Event purged']])
+  })
+
+  test('a redrive posted for an event purged for good: GAS’s conflict, as any', async () => {
+    vi.mocked(findEvent).mockResolvedValue(purgedForGood())
+    vi.mocked(redriveEvent).mockRejectedValue(
+      responseError(409, { statusLabel: 'Purged' })
+    )
+
+    const { $ } = await postAndFollow(`${path}/redrive`, {})
+
+    expect(bannerOf($).text).toBe(
+      'This event is now Purged, so it can’t be redriven. Nothing has changed.'
+    )
+  })
+
+  test('a save and redrive posted for an event purged for good: GAS’s conflict, and no editor', async () => {
+    vi.mocked(findEvent).mockResolvedValue(purgedForGood())
+    vi.mocked(editPayload).mockRejectedValue(
+      responseError(409, { statusLabel: 'Purged' })
+    )
+
+    const { $ } = await postAndFollow(`${path}/payload`, {
+      text: edited,
+      revision: 3,
+      note: 'n',
+      then: 'redrive'
+    })
+
+    expect(bannerOf($).text).toBe(
+      'This event is now Purged, so it can’t be edited. Nothing has changed.'
+    )
+    expect(by($, 'event-payload-editor')).toHaveLength(0)
+    expect(by($, 'event-edit')).toHaveLength(0)
+  })
+
+  test('a review posted for an event purged for good: the edit-conflict banner, and no review', async () => {
+    vi.mocked(findEvent).mockResolvedValue(purgedForGood())
+
+    const { $ } = await request('POST', `${path}/payload/review`, {
+      text: edited,
+      revision: 3
+    })
+
+    expect(bannerOf($).text).toBe(
+      'This event is now Purged, so it can’t be edited. Nothing has changed.'
+    )
+    expect(by($, 'event-payload-review')).toHaveLength(0)
+  })
+
   test('a connection that dropped: the status is unknown, and nothing claims it is unchanged', async () => {
     vi.mocked(purgeEvent).mockRejectedValue(connectionReset)
 

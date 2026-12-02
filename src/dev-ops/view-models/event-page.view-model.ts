@@ -213,6 +213,7 @@ const toBannerModel = (context: EventContext, notice: EventNotice | null) => {
     service: context.service,
     allowed: allowedOf(context),
     deletionDay: deletionDayOf(context),
+    purgeIsFinal: context.event.purgeIsFinal === true,
     canRedrive: context.state.redrivable
   })
 
