@@ -22,6 +22,8 @@ type HistoryContent =
     }
 
 export interface HistoryItem {
+  /** Counted from the oldest, so an entry keeps its id as newer ones arrive. */
+  id: string
   icon: string
   tone: HistoryTone
   /** Null for an attempt: its time and its error say it. */
@@ -109,8 +111,11 @@ const isKnown = (entry: EventHistoryEntry): boolean =>
   Object.hasOwn(itemIcons, entry.kind)
 
 /** A kind this page doesn't know yet is left out. */
-export const toHistory = (event: EventDetail, times: Times): HistoryItem[] =>
-  event.history.filter(isKnown).map((entry) => ({
+export const toHistory = (event: EventDetail, times: Times): HistoryItem[] => {
+  const entries = event.history.filter(isKnown)
+
+  return entries.map((entry, index) => ({
+    id: `history-${entries.length - index}`,
     icon: itemIcons[entry.kind],
     tone: itemTones[entry.kind],
     title: byKind(titles, entry),
@@ -119,3 +124,4 @@ export const toHistory = (event: EventDetail, times: Times): HistoryItem[] =>
     at: toAt(entry, times),
     content: byKind(contents, entry)
   }))
+}

@@ -35,6 +35,21 @@ const isDeadLetterStatus = (status: string): boolean => status === 'DEAD_LETTER'
 
 const isPurgedStatus = (status: string): boolean => status === 'PURGED'
 
+export type SettledOutcome = 'delivered' | 'failed' | 'purged'
+
+/** What a redrive came to: delivered, or a dead letter again, which someone may since have purged. Null while it is on its way. */
+export const redriveOutcomeOf = (status: string): SettledOutcome | null => {
+  if (isCompletedStatus(status)) {
+    return 'delivered'
+  }
+
+  if (isDeadLetterStatus(status)) {
+    return 'failed'
+  }
+
+  return isPurgedStatus(status) ? 'purged' : null
+}
+
 type PurgeableEvent = EventDetail & { purgeDeletionDate: string }
 
 export const isPurgeable = (event: EventDetail): event is PurgeableEvent =>

@@ -1,5 +1,5 @@
 import type { EventDetail, EventHistoryEntry } from './get-event.use-case.ts'
-import { newestEntry, toEventState } from './event-state.ts'
+import { newestEntry, redriveOutcomeOf, toEventState } from './event-state.ts'
 
 const redrive: EventHistoryEntry = {
   kind: 'redriven',
@@ -111,4 +111,13 @@ describe('newestEntry', () => {
 
     expect(newestEntry([grace, ada], 'redriven')).toBe(grace)
   })
+})
+
+test('a redrive comes to delivered, a dead letter again, or one purged since; anything else is on its way', () => {
+  expect(
+    ['COMPLETED', 'DEAD_LETTER', 'PURGED'].map(redriveOutcomeOf)
+  ).toStrictEqual(['delivered', 'failed', 'purged'])
+  expect(
+    ['RESUBMITTED', 'PUBLISHED', 'PROCESSING', 'FAILED'].map(redriveOutcomeOf)
+  ).toStrictEqual([null, null, null, null])
 })

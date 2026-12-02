@@ -6,7 +6,7 @@
       {%- set meta %}{% if item.at %}{{ gpa.Time(item.at) }}{% endif %}{% endset -%}
       {%- set c = item.content -%}
       {%- set title %}{% if item.title %}<span class="gpa-break">{{ item.title }}</span>{% else %}{{ gpa.VisuallyHidden({ text: item.hiddenTitle }) }}{% endif %}{% endset -%}
-      {%- set entry = { icon: item.icon, tone: item.tone, titleHtml: title, metaHtml: meta, testId: 'event-history-entry' } -%}
+      {%- set entry = { attributes: { id: item.id }, icon: item.icon, tone: item.tone, titleHtml: title, metaHtml: meta, testId: 'event-history-entry' } -%}
       {%- if c -%}
         {%- call gpa.TimelineItem(entry) -%}
           {%- if c.kind == 'error' -%}
