@@ -153,7 +153,7 @@
 {% macro rawTab(raw) -%}
   {%- if raw.kind == 'document' -%}
     {%- call gpa.Card({ title: 'Stored document', actions: gpa.CopyButton({ value: raw.ejson, text: 'Copy' }), padded: true, testId: 'record-raw' }) -%}
-      {{ gpa.DocPrintout({ doc: raw.doc, label: 'Stored document', testId: 'record-raw-document' }) }}
+      {{ gpa.DocPrintout({ doc: raw.doc, expand: raw.expand, label: 'Stored document', testId: 'record-raw-document' }) }}
     {%- endcall -%}
   {%- elif raw.kind == 'too-large' -%}
     {%- call gpa.Card({ testId: 'record-raw' }) -%}

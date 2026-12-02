@@ -41,10 +41,7 @@ export interface PayloadSubmission {
 
 /** The stored payload as the editor opens on it and the review compares against. */
 export const toStoredJson = (event: EventDetail): string =>
-  event.payload === undefined ? '' : JSON.stringify(event.payload, null, 2)
-
-const toCurrentRevision = (event: EventDetail): number =>
-  event.payloadRevision ?? 0
+  JSON.stringify(event.payload, null, 2)
 
 const toEditStep = (
   text: string,
@@ -54,7 +51,7 @@ const toEditStep = (
 ): PayloadEditStep => ({ step: 'edit', text, revision, problem, note })
 
 export const toOpenedStep = (event: EventDetail): PayloadEditStep =>
-  toEditStep(toStoredJson(event), toCurrentRevision(event), null)
+  toEditStep(toStoredJson(event), event.payloadRevision, null)
 
 /** Someone else's edit landed after this editor opened. */
 const isStale = (event: EventDetail, submission: PayloadSubmission): boolean =>
@@ -70,7 +67,7 @@ const toStaleStep = (
   text: string,
   note: string
 ): PayloadEditStep =>
-  toEditStep(text, toCurrentRevision(event), { kind: 'stale' }, note)
+  toEditStep(text, event.payloadRevision, { kind: 'stale' }, note)
 
 const toReviewStep = (
   formatted: string,

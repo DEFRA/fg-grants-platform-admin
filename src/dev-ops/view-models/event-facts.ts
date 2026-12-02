@@ -1,22 +1,19 @@
-import type {
-  EventLastRedrive,
-  EventRecord
-} from '../use-cases/get-event.use-case.ts'
-import { timeOf, toRecordLink } from './event-context.ts'
+import { newestEntry } from '../use-cases/event-state.ts'
+import type { EventRecord } from '../use-cases/get-event.use-case.ts'
+import { quoted, timeOf, toRecordLink } from './event-context.ts'
 import type { EventContext } from './event-context.ts'
 import { toTraceHref } from './event-formats.ts'
 import { toPurgeReasonLabel } from './purge-form.ts'
-import { toDayTime } from './times.ts'
 import type { TimeText, Times } from './times.ts'
 
-export type FactValue =
+type FactValue =
   | { kind: 'text'; text: string }
   | { kind: 'time'; time: TimeText }
   | { kind: 'link'; text: string; href: string }
-  | { kind: 'logs'; href: string | null; traceId: string }
+  | { kind: 'logs'; href: string }
   | {
       kind: 'byline'
-      time: TimeText | null
+      time: TimeText
       by: string
       /** Said after the name: the purge's reason. */
       after: string
@@ -31,18 +28,10 @@ export interface Fact {
 
 type FactOf = (context: EventContext) => Fact | null
 
-const quoted = (note: string | null | undefined): string | null =>
-  note ? `“${note}”` : null
-
-const byline = (
-  { at, by }: EventLastRedrive,
-  times: Times,
-  after = '',
-  note: string | null = null
-): FactValue => ({ kind: 'byline', time: timeOf(at, times), by, after, note })
-
-const time = (label: string, value: TimeText | null): Fact | null =>
-  value && { label, value: { kind: 'time', time: value } }
+const time = (label: string, value: string, times: Times): Fact => ({
+  label,
+  value: { kind: 'time', time: timeOf(value, times) }
+})
 
 const queue: FactOf = ({ key }) => ({
   label: 'Queue',
@@ -50,57 +39,40 @@ const queue: FactOf = ({ key }) => ({
 })
 
 const created: FactOf = ({ event, times }) =>
-  time('Created', timeOf(event.createdAt, times))
+  time('Created', event.createdAt, times)
 
 /** Opens the logs filtered to this trace, from the environment's logs address. */
 const logs: FactOf = ({ event: { traceId, createdAt } }) =>
-  traceId
-    ? {
+  traceId === null
+    ? null
+    : {
         label: 'Logs',
-        value: {
-          kind: 'logs',
-          href: toTraceHref({ traceId, createdAt }),
-          traceId
-        }
+        value: { kind: 'logs', href: toTraceHref({ traceId, createdAt }) }
       }
-    : null
 
-const record = (value: EventRecord | null | undefined): Fact | null => {
+const record = (value: EventRecord | null): Fact | null => {
   const link = toRecordLink(value)
 
   return link && { label: link.title, value: { kind: 'link', ...link } }
 }
 
-const deletion: FactOf = ({ event, times }) =>
-  time('Deletion date', timeOf(event.expiresAt, times, toDayTime))
+const deletion: FactOf = ({ event: { expiresAt }, times }) =>
+  expiresAt === null ? null : time('Deletion date', expiresAt, times)
 
-const lastRedrive: FactOf = ({ event, times }) =>
-  event.lastRedrive && {
-    label: 'Last redrive',
-    value: byline(event.lastRedrive, times)
-  }
-
-const edited: FactOf = ({ event, times }) =>
-  event.lastEdit
-    ? {
-        label: 'Payload edited',
-        value: byline(event.lastEdit, times, '', quoted(event.lastEdit.note))
-      }
-    : null
-
-/** The row keeps one purge, and keeps it through a redrive, so the label moves rather than the fact. */
+/** Only while the event is purged; a purge a redrive undid is in History. */
 const purged: FactOf = ({ event, state, times }) => {
-  const purge = event.lastPurge
+  const purge = newestEntry(event.history, 'purged')
 
-  return purge
+  return state.purged && purge
     ? {
-        label: state.purged ? 'Purged' : 'Previously purged',
-        value: byline(
-          purge,
-          times,
-          `: ${toPurgeReasonLabel(purge.reasonCode)}`,
-          quoted(purge.note)
-        )
+        label: 'Purged',
+        value: {
+          kind: 'byline',
+          time: timeOf(purge.at, times),
+          by: purge.by,
+          after: `: ${toPurgeReasonLabel(purge.reasonCode)}`,
+          note: quoted(purge.note)
+        }
       }
     : null
 }
@@ -110,12 +82,10 @@ export const toFacts = (context: EventContext): Fact[] =>
   [
     queue,
     created,
-    logs,
-    ({ event }: EventContext) => record(event.record),
     deletion,
-    lastRedrive,
-    edited,
-    purged
+    purged,
+    logs,
+    ({ event }: EventContext) => record(event.record)
   ]
     .map((fact) => fact(context))
     .filter((fact): fact is Fact => fact !== null)

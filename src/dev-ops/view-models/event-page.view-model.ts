@@ -4,7 +4,8 @@ import type {
   PayloadEditStep,
   PayloadSubmission
 } from '../use-cases/edit-payload-step.ts'
-import { toEventState } from '../use-cases/event-state.ts'
+import { redriveOutcomeOf, toEventState } from '../use-cases/event-state.ts'
+import type { SettledOutcome } from '../use-cases/event-state.ts'
 import { isQueueAddress } from '../use-cases/list-bucket.use-case.ts'
 import { isUnanswered } from '../use-cases/gas-status.ts'
 import type { GasFailure } from '../use-cases/gas-status.ts'
@@ -14,7 +15,6 @@ import type {
   EventResult
 } from '../use-cases/get-event.use-case.ts'
 import type { PayloadReviewResult } from '../use-cases/review-payload.use-case.ts'
-import { toAttemptCount } from './attempt-count.ts'
 import {
   devOpsPath,
   isEventList,
@@ -24,12 +24,10 @@ import {
 import { toTone } from './catalogue-presentation.ts'
 import type { Tone } from './catalogue-presentation.ts'
 import { toUrlService } from './event-address.ts'
-import { toAttempts } from './event-attempts.ts'
-import type { AttemptsModel } from './event-attempts.ts'
-import { toBanner, toToasts } from './event-banners.ts'
-import type { Banner, EventNotice, Toast } from './event-banners.ts'
+import { purgedToast, toBanner, toToasts } from './event-banners.ts'
+import type { BannerText, EventNotice, Toast } from './event-banners.ts'
 import { serviceNames, timeOf, toSelfHref } from './event-context.ts'
-import type { EventContext } from './event-context.ts'
+import type { EventContext, EventTab } from './event-context.ts'
 import { toPurgeDialog, toRedriveDialog } from './event-dialogs.ts'
 import type {
   PurgeDialog,
@@ -38,6 +36,10 @@ import type {
 } from './event-dialogs.ts'
 import { toFacts } from './event-facts.ts'
 import type { Fact } from './event-facts.ts'
+import { toHistory } from './event-history.ts'
+import type { HistoryItem } from './event-history.ts'
+import { deliveredToast, toFailedAgain, toWatch } from './event-watch.ts'
+import type { WatchModel } from './event-watch.ts'
 import { toEventHref } from './event-formats.ts'
 import {
   eventsPresentationId,
@@ -95,6 +97,20 @@ export interface EventPageQuery {
   back?: string
   confirm?: string
   edit?: string
+  tab?: string
+}
+
+export const eventTabMax = 32
+
+/** Anything but History, or none, opens the Overview. */
+export const toEventTab = (tab: string | undefined): EventTab =>
+  tab === 'history' ? 'history' : 'overview'
+
+interface EventTabItem {
+  text: string
+  href: string
+  current: boolean
+  count?: string
 }
 
 /** What a request hands the page beside the event it reads. */
@@ -126,7 +142,7 @@ export interface MissingEvent {
   landing: boolean
 }
 
-export interface EventPageModel {
+interface EventPageModel {
   pageTitle: string
   navActive: string | null
   /** This very page again, keeping where it was opened from. */
@@ -141,15 +157,21 @@ export interface EventPageModel {
     held: { title: string; text: string } | null
   } | null
   title: string
-  titleMono: boolean
   status: { text: string; tone: Tone }
   eventId: string
   purgeHref: string | null
   redriveHref: string | null
-  banner: (Banner & { redriveHref: string | null }) | null
+  banner: (BannerText & { redriveHref: string | null }) | null
+  /** Only on the page a redrive returned, which checks for its result. */
+  watch: WatchModel | null
+  /** Only on a result: what the redrive came to. */
+  outcome: SettledOutcome | null
   toasts: Toast[]
+  tab: EventTab
+  tabs: EventTabItem[]
   facts: Fact[]
-  attempts: AttemptsModel | null
+  /** Drawn on the History tab only. */
+  history: HistoryItem[] | null
   payload: PayloadModel | null
   redriveDialog: RedriveDialog | null
   purgeDialog: PurgeDialog | null
@@ -203,16 +225,13 @@ const actionHref = (
 ): string | null => (can ? toSelfHref(context, ['confirm', confirm]) : null)
 
 const deletionDayOf = ({ event, times }: EventContext): string | null =>
-  timeOf(event.expiresAt, times, toDayTime)?.text ?? null
-
-const allowedOf = ({ count }: EventContext): number | null =>
-  count?.allowed ?? null
+  event.expiresAt && timeOf(event.expiresAt, times, toDayTime).text
 
 const toBannerModel = (context: EventContext, notice: EventNotice | null) => {
   const banner = toBanner(notice, {
     service: context.service,
-    allowed: allowedOf(context),
     deletionDay: deletionDayOf(context),
+    purgeIsFinal: context.event.purgeIsFinal === true,
     canRedrive: context.state.redrivable
   })
 
@@ -231,6 +250,13 @@ const navActiveOf = (
 ): string | null =>
   (toBackBucket(catalogue, from) ?? toOwnList(catalogue, key))?.id ?? null
 
+/** GAS sends the count as `<failures>/<max>`. */
+const toAllowed = (attempts: string): number => Number(attempts.split('/')[1])
+
+/** An edit is drawn on the Overview, whatever tab the address asks for: a held one is spent on this render. */
+const tabOf = ({ query, edit, held }: EventPageAsks): EventTab =>
+  query.edit || edit || held ? 'overview' : toEventTab(query.tab)
+
 const toContext = (
   input: EventPageInput,
   event: EventDetail
@@ -238,32 +264,53 @@ const toContext = (
   event,
   key: input.key,
   state: toEventState(event),
-  count: toAttemptCount(event.attempts),
+  allowed: toAllowed(event.attempts),
   times: input.times,
   service: serviceNames[input.key.service],
   from: toSafeFrom(input.query.back),
   eventHref: toEventHref(input.key),
-  catalogue: input.catalogue,
-  ownList: toOwnList(input.catalogue, input.key)
+  tab: tabOf(input)
 })
+
+const toTabs = (
+  context: EventContext,
+  historyCount: number
+): EventTabItem[] => [
+  {
+    text: 'Overview',
+    href: toSelfHref({ ...context, tab: 'overview' }),
+    current: context.tab === 'overview'
+  },
+  {
+    text: 'History',
+    href: toSelfHref({ ...context, tab: 'history' }),
+    current: context.tab === 'history',
+    count: String(historyCount)
+  }
+]
+
+const historyShown = (
+  { tab }: EventContext,
+  history: HistoryItem[]
+): HistoryItem[] | null => (tab === 'history' ? history : null)
 
 const toFound = (input: EventPageInput, event: EventDetail): EventPageModel => {
   const context = toContext(input, event)
+  const history = toHistory(event, input.times)
   const notice = noticeFor(context, input.notice)
-  const title = event.eventType ?? event.eventId
   const payload = toPayload(context, input)
   /** Purge and Redrive act on the stored payload, so they wait while it's edited. */
   const viewing = payload.mode === 'view'
+  const banner = toBannerModel(context, notice)
 
   return {
-    pageTitle: `${title} – ${context.service} event`,
+    pageTitle: `${event.eventType} – ${context.service} event`,
     navActive: navActiveOf(input.catalogue, input.key, context.from),
     retryHref: toSelfHref(context),
     back: toBack(input.catalogue, input.key, context.from),
     missing: null,
     kept: null,
-    title,
-    titleMono: event.eventType === null,
+    title: event.eventType,
     status: toStatus(context),
     eventId: event.eventId,
     purgeHref: actionHref(context, viewing && context.state.purgeable, 'purge'),
@@ -272,10 +319,14 @@ const toFound = (input: EventPageInput, event: EventDetail): EventPageModel => {
       viewing && context.state.redrivable,
       'redrive'
     ),
-    banner: toBannerModel(context, notice),
+    banner,
+    watch: banner?.busy ? toWatch(context, banner) : null,
+    outcome: null,
     toasts: toToasts(notice),
+    tab: context.tab,
+    tabs: toTabs(context, history.length),
     facts: toFacts(context),
-    attempts: toAttempts(context),
+    history: historyShown(context, history),
     payload,
     redriveDialog: toRedriveDialog(context, input),
     purgeDialog: toPurgeDialog(context, input)
@@ -330,7 +381,7 @@ const toMissing = (input: EventPageInput): EventPageModel => {
   return {
     pageTitle: `${state === 'not-found' ? 'Not found – ' : ''}${service} event ${key.id}`,
     navActive: navActiveOf(catalogue, key, from),
-    retryHref: toSelfHref({ key, from }),
+    retryHref: toSelfHref({ key, from, tab: toEventTab(input.query.tab) }),
     back: toBack(catalogue, key, from),
     missing: {
       state,
@@ -339,15 +390,18 @@ const toMissing = (input: EventPageInput): EventPageModel => {
     },
     kept,
     title: key.id,
-    titleMono: true,
     status: { text: '', tone: 'neutral' },
     eventId: key.id,
     purgeHref: null,
     redriveHref: null,
     banner: null,
+    watch: null,
+    outcome: null,
     toasts: [],
+    tab: 'overview',
+    tabs: [],
     facts: [],
-    attempts: null,
+    history: null,
     payload: null,
     redriveDialog: null,
     purgeDialog: null
@@ -358,6 +412,38 @@ export const toEventPage = (input: EventPageInput): EventPageModel =>
   input.result.event === null
     ? toMissing(input)
     : toFound(input, input.result.event)
+
+const resultToasts: Partial<Record<SettledOutcome, Toast[]>> = {
+  delivered: [deliveredToast],
+  purged: [purgedToast]
+}
+
+/**
+ * A settled redrive's result, for the page that was checking for it: the
+ * event as it is now, with Failed again in the banner, or a toast for one
+ * delivered or purged; null while it is on its way. Nothing is taken from
+ * the session.
+ */
+export const toEventResult = (
+  input: Omit<EventPageInput, 'notice' | 'form' | 'edit' | 'held' | 'kept'>
+): EventPageModel | null => {
+  const { event } = input.result
+  const outcome = event && redriveOutcomeOf(event.status)
+
+  if (event === null || outcome === null) {
+    return null
+  }
+
+  return {
+    ...toEventPage(input),
+    banner:
+      outcome === 'failed'
+        ? { ...toFailedAgain(event), redriveHref: null }
+        : null,
+    outcome,
+    toasts: resultToasts[outcome] ?? []
+  }
+}
 
 const missingCodes: Record<MissingEvent['state'], number> = {
   'not-found': statusCodes.notFound,

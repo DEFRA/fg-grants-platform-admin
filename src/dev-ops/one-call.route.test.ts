@@ -74,27 +74,21 @@ const eventCall = 'GET /grant-admin/events/{service}/{box}/{id}'
 const tokensCall = 'GET /grant-admin/clients/{service}'
 
 const event = {
-  service: 'gas',
-  box: 'outbox',
-  id: eventId,
   eventId: '3f2c1a0e-1111-2222-3333-444455556666',
-  type: 'case.status.updated',
   eventType: 'CaseStatusUpdated',
-  targetTopic: 'gas__sns__update_case_status_fifo',
   status: 'DEAD_LETTER',
   statusLabel: 'Dead letter',
   statusRole: 'error',
-  statusRetrying: false,
   attempts: '5/5',
   createdAt: '2026-06-16T10:00:00.000Z',
-  lastError: null,
-  attemptHistory: [],
   payload: { id: '3f2c1a0e' },
-  completionDate: null,
-  lastResubmissionDate: null,
-  lastRedrive: null,
+  history: [],
   purgeDeletionDate: '2026-07-16T10:00:00.000Z',
-  revision: 3
+  payloadRevision: 3,
+  payloadIsPlainJson: true,
+  traceId: null,
+  expiresAt: null,
+  record: null
 }
 
 const listPage = {
@@ -410,6 +404,7 @@ const lists: Row[] = [
 const purgeCall = 'POST /grant-admin/events/{service}/{box}/{id}/purge'
 const payloadCall = 'POST /grant-admin/events/{service}/{box}/{id}/payload'
 const redriveCall = 'POST /grant-admin/events/{service}/{box}/{id}/redrive'
+const statusCall = 'GET /grant-admin/events/{service}/{box}/{id}/status'
 
 const saveForm = { text: '{"id":"3f2c1a0e"}', revision: 3, note: 'Fixed' }
 
@@ -452,6 +447,46 @@ const events: Row[] = [
     gas: { [eventCall]: timeout },
     calls: [eventCall],
     status: statusCodes.gatewayTimeout,
+    drawn: 'no-lists'
+  },
+  {
+    name: 'a redriven event’s status, checked',
+    url: `${eventUrl}/status`,
+    gas: {
+      [statusCall]: {
+        body: {
+          status: 'RESUBMITTED',
+          attemptsSinceRedrive: 0,
+          maxAttempts: 5
+        }
+      }
+    },
+    calls: [statusCall],
+    status: statusCodes.ok,
+    drawn: 'no-lists'
+  },
+  {
+    name: 'a status check GAS does not answer, which the page ignores',
+    url: `${eventUrl}/status`,
+    gas: { [statusCall]: timeout },
+    calls: [statusCall],
+    status: statusCodes.badGateway,
+    drawn: 'no-lists'
+  },
+  {
+    name: 'a redrive’s result, a part of the page drawn without the shell',
+    url: `${eventUrl}/result?tab=history`,
+    gas: { [eventCall]: withShell(event) },
+    calls: [eventCall],
+    status: statusCodes.ok,
+    drawn: 'no-lists'
+  },
+  {
+    name: 'a redrive’s result GAS has not got, which the page ignores',
+    url: `${eventUrl}/result`,
+    gas: { [eventCall]: refusal(statusCodes.notFound) },
+    calls: [eventCall],
+    status: statusCodes.badGateway,
     drawn: 'no-lists'
   },
   {

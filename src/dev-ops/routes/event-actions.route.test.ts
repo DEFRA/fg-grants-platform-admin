@@ -8,6 +8,7 @@ import { devOps } from '../index.ts'
 import { isOpenWithoutScript } from '../test-utils.ts'
 import type {
   EventDetail,
+  EventHistoryEntry,
   SaveRedrive
 } from '../repositories/events.repository.ts'
 import {
@@ -53,39 +54,27 @@ const connectionReset = Object.assign(Boom.badGateway('Client request error'), {
   code: 'ECONNRESET'
 })
 
-const message = 'Application with clientRef "ref-e2e-005" not found'
-
 const stored = {
   id: 'abc',
   data: { clientRef: 'ref-e2e-005', status: 'offered' }
 }
 
 const detail = (overrides: Partial<EventDetail> = {}): EventDetail => ({
-  service: 'gas',
-  box: 'outbox',
-  id,
   eventId: '5208709c-e2d5-4870-b6ae-ff168bf65726',
-  type: 'io.onsite.agreement.status.updated',
   eventType: 'AgreementStatusUpdated',
-  targetTopic: null,
   status: 'DEAD_LETTER',
   statusLabel: 'Dead letter',
   statusRole: 'error',
-  statusRetrying: false,
   attempts: '5/5',
   createdAt: '2026-10-13T14:53:22.397Z',
   expiresAt: '2027-02-02T00:00:00.000Z',
   purgeDeletionDate: '2027-02-02T00:00:00.000Z',
-  lastError: { name: 'Error', message, at: '2026-10-13T14:53:24.011Z' },
-  attemptHistory: [
-    { at: '2026-10-13T14:53:23.177Z', name: 'Error', message, stack: null },
-    { at: '2026-10-13T14:53:24.011Z', name: 'Error', message, stack: null }
-  ],
   payload: stored,
   payloadRevision: 3,
-  completionDate: null,
-  lastResubmissionDate: null,
-  lastRedrive: null,
+  payloadIsPlainJson: true,
+  traceId: null,
+  record: null,
+  history: [],
   ...overrides
 })
 
@@ -196,6 +185,49 @@ const toastsOf = ($: CheerioAPI) =>
       flat($(toast).find('.gpa-toast-text').text())
     ])
 
+/** The watch the page a redrive returned draws: the banner, already checking, and what it can turn into. */
+const watchOf = ($: CheerioAPI) => {
+  const banner = by($, 'event-banner')
+  const noScript = load($('noscript').html() ?? '')
+  const stopped = $('template[data-gpa-watch-stopped]')
+    .toArray()
+    .map((template) => {
+      const alert = load($(template).html() ?? '')
+
+      return [
+        flat(alert('.gpa-alert-title').text()),
+        flat(alert('.gpa-alert-body > div').first().text()),
+        alert('[data-gpa-check-again]').attr('href')
+      ]
+    })
+
+  return {
+    hidden: banner.is('[hidden]'),
+    busy: banner.find('.gpa-spinner').length === 1,
+    ariaBusy: banner.attr('aria-busy') ?? null,
+    statusHref: banner.attr('data-status-href'),
+    resultHref: banner.attr('data-result-href'),
+    script: $('head script[src*="event-watch"]').length,
+    toastRegion: $('.gpa-toast-region').length,
+    noScript: {
+      title: flat(noScript('.gpa-alert-title').text()),
+      text: flat(noScript('.gpa-alert-body > div').first().text()),
+      reload: noScript('[data-testid="event-banner-reload"]').attr('href')
+    },
+    stopped
+  }
+}
+
+const watching = {
+  hidden: true,
+  busy: true,
+  ariaBusy: null,
+  statusHref: `${path}/status`,
+  resultHref: `${path}/result`,
+  script: 1,
+  toastRegion: 1
+}
+
 beforeAll(async () => {
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(new Date('2026-10-13T15:20:00.000Z'))
@@ -220,6 +252,40 @@ afterAll(async () => {
   await server.stop()
 })
 
+describe('from History', () => {
+  test('a redrive goes back to History, the banner above it', async () => {
+    const { $, posted } = await postAndFollow(`${path}/redrive`, {
+      back: listPath,
+      tab: 'history'
+    })
+
+    expect(posted.location).toBe(
+      `${path}?back=${encodeURIComponent(listPath)}&tab=history#event-banner`
+    )
+    expect(bannerOf($).title).toBe('Redriven.')
+    expect(by($, 'event-history')).toHaveLength(1)
+  })
+
+  test('a purge goes back to History; a rejected one hands the dialog back open there', async () => {
+    const purged = await request('POST', `${path}/purge`, {
+      reasonCode: 'SENT_IN_ERROR',
+      tab: 'history'
+    })
+    const rejected = await request('POST', `${path}/purge`, {
+      tab: 'history'
+    })
+
+    expect(purged.location).toBe(`${path}?tab=history#event-banner`)
+    expect(rejected.location).toBe(`${path}?tab=history&confirm=purge`)
+  })
+
+  test('a tab that names none goes back to the Overview', async () => {
+    const posted = await request('POST', `${path}/redrive`, { tab: 'nonsense' })
+
+    expect(posted.location).toBe(`${path}#event-banner`)
+  })
+})
+
 describe('Redrive', () => {
   test('asks GAS as the signed-in person, goes back to the event and its list, and says how it went once', async () => {
     const { $, posted } = await postAndFollow(`${path}/redrive`, {
@@ -233,10 +299,10 @@ describe('Redrive', () => {
     expect(bannerOf($)).toEqual({
       tone: 'success',
       title: 'Redriven.',
-      text: 'The poller will pick it up shortly and retry it up to 5 times.'
+      text: 'Checking for the result…'
     })
     expect(by($, 'event-banner').attr('data-focus-on-arrival')).toBe('')
-    expect(toastsOf($)).toEqual([['success', 'Event redriven']])
+    expect(toastsOf($)).toEqual([])
 
     const again = await request(
       'GET',
@@ -247,6 +313,104 @@ describe('Redrive', () => {
 
     expect(by(again.$, 'event-banner')).toHaveLength(0)
     expect(toastsOf(again.$)).toEqual([])
+  })
+
+  test('the page it returns checks for the result: the banner drawn once, busy, hidden until the script shows it', async () => {
+    const { $ } = await postAndFollow(`${path}/redrive`, {})
+
+    expect(watchOf($)).toStrictEqual({
+      ...watching,
+      noScript: {
+        title: 'Redriven.',
+        text: 'Reload the page to see how it went.',
+        reload: path
+      },
+      stopped: [
+        [
+          'Redriven.',
+          'Not retried yet. Stopped checking after 30 seconds.',
+          path
+        ],
+        [
+          'Redriven.',
+          'Still retrying: of attempts have failed so far. Stopped checking after 30 seconds.',
+          path
+        ]
+      ]
+    })
+    expect(
+      $('template[data-gpa-watch-stopped="retrying"]')
+        .html()
+        ?.match(/data-gpa-(failed|allowed)/g)
+    ).toStrictEqual(['data-gpa-failed', 'data-gpa-allowed'])
+  })
+
+  test('the script goes before the components’ own, so it shows the banner before focus lands on it', async () => {
+    const { $ } = await postAndFollow(`${path}/redrive`, {})
+
+    expect(
+      $('head script[type="module"]')
+        .toArray()
+        .map((script) => $(script).attr('src')?.split('/').at(-1))
+    ).toStrictEqual(['event-watch.ts', 'index.ts'])
+  })
+
+  test('from History, its result is History’s, keeping where it goes back to', async () => {
+    const { $ } = await postAndFollow(`${path}/redrive`, {
+      back: listPath,
+      tab: 'history'
+    })
+    const query = `?back=${encodeURIComponent(listPath)}&tab=history`
+
+    expect(watchOf($)).toMatchObject({
+      resultHref: `${path}/result${query}`,
+      noScript: { reload: `${path}${query}` }
+    })
+  })
+
+  test('opened again while it is still waiting: no banner and nothing checking', async () => {
+    const { posted } = await postAndFollow(`${path}/redrive`, {})
+
+    vi.mocked(findEvent).mockResolvedValue(
+      detail({ status: 'RESUBMITTED', statusLabel: 'Resubmitted' })
+    )
+
+    const { $ } = await request(
+      'GET',
+      posted.location!,
+      undefined,
+      posted.cookie
+    )
+
+    expect(by($, 'event-banner')).toHaveLength(0)
+    expect(watchOf($)).toMatchObject({
+      script: 0,
+      toastRegion: 0,
+      stopped: []
+    })
+    expect($('noscript')).toHaveLength(0)
+    expect(flat(by($, 'event-status').text())).toBe('Resubmitted')
+  })
+
+  test.each([
+    [
+      'a refused redrive',
+      () =>
+        vi
+          .mocked(redriveEvent)
+          .mockRejectedValue(responseError(409, { status: 'PUBLISHED' }))
+    ],
+    [
+      'a redrive GAS doesn’t answer',
+      () => vi.mocked(redriveEvent).mockRejectedValue(notConnected)
+    ]
+  ])('%s checks nothing', async (_case, given) => {
+    given()
+
+    const { $ } = await postAndFollow(`${path}/redrive`, {})
+
+    expect(watchOf($)).toMatchObject({ script: 0, stopped: [] })
+    expect(by($, 'event-banner').is('[hidden]')).toBe(false)
   })
 
   test('a body-less post is a redrive that goes back to the event alone; a hostile back is dropped', async () => {
@@ -318,7 +482,7 @@ describe('Redrive', () => {
   })
 
   test('CW’s redrive that times out names CW, as the prototype does', async () => {
-    vi.mocked(findEvent).mockResolvedValue(detail({ service: 'caseworking' }))
+    vi.mocked(findEvent).mockResolvedValue(detail())
     vi.mocked(redriveEvent).mockRejectedValue(responseError(504))
 
     const { $ } = await postAndFollow(
@@ -382,6 +546,76 @@ describe('Purge', () => {
       text: 'It won’t be retried. You can still redrive it until 2 Feb 2027.'
     })
     expect(toastsOf($)).toEqual([['info', 'Event purged']])
+  })
+
+  const purgedForGood = () =>
+    detail({
+      status: 'PURGED',
+      statusLabel: 'Purged',
+      purgeDeletionDate: null,
+      purgeIsFinal: true
+    })
+
+  test('a final purge: the banner promises no redrive', async () => {
+    vi.mocked(findEvent).mockResolvedValue(purgedForGood())
+
+    const { $ } = await postAndFollow(`${path}/purge`, {
+      reasonCode: 'SENT_IN_ERROR'
+    })
+
+    expect(bannerOf($)).toEqual({
+      tone: 'info',
+      title: 'Purged.',
+      text: 'It won’t be retried.'
+    })
+    expect(toastsOf($)).toEqual([['info', 'Event purged']])
+  })
+
+  test('a redrive posted for an event purged for good: GAS’s conflict, as any', async () => {
+    vi.mocked(findEvent).mockResolvedValue(purgedForGood())
+    vi.mocked(redriveEvent).mockRejectedValue(
+      responseError(409, { statusLabel: 'Purged' })
+    )
+
+    const { $ } = await postAndFollow(`${path}/redrive`, {})
+
+    expect(bannerOf($).text).toBe(
+      'This event is now Purged, so it can’t be redriven. Nothing has changed.'
+    )
+  })
+
+  test('a save and redrive posted for an event purged for good: GAS’s conflict, and no editor', async () => {
+    vi.mocked(findEvent).mockResolvedValue(purgedForGood())
+    vi.mocked(editPayload).mockRejectedValue(
+      responseError(409, { statusLabel: 'Purged' })
+    )
+
+    const { $ } = await postAndFollow(`${path}/payload`, {
+      text: edited,
+      revision: 3,
+      note: 'n',
+      then: 'redrive'
+    })
+
+    expect(bannerOf($).text).toBe(
+      'This event is now Purged, so it can’t be edited. Nothing has changed.'
+    )
+    expect(by($, 'event-payload-editor')).toHaveLength(0)
+    expect(by($, 'event-edit')).toHaveLength(0)
+  })
+
+  test('a review posted for an event purged for good: the edit-conflict banner, and no review', async () => {
+    vi.mocked(findEvent).mockResolvedValue(purgedForGood())
+
+    const { $ } = await request('POST', `${path}/payload/review`, {
+      text: edited,
+      revision: 3
+    })
+
+    expect(bannerOf($).text).toBe(
+      'This event is now Purged, so it can’t be edited. Nothing has changed.'
+    )
+    expect(by($, 'event-payload-review')).toHaveLength(0)
   })
 
   test('a connection that dropped: the status is unknown, and nothing claims it is unchanged', async () => {
@@ -644,7 +878,16 @@ describe('Review', () => {
     vi.mocked(findEvent).mockResolvedValue(
       detail({
         payloadRevision: 4,
-        lastEdit: { at: '2026-11-04T13:47:00.000Z', by: 'alex.k', note: 'x' }
+        history: [
+          {
+            kind: 'payload-edited',
+            at: '2026-11-04T13:47:00.000Z',
+            by: 'alex.k',
+            note: 'x',
+            before: null,
+            after: null
+          }
+        ]
       })
     )
 
@@ -666,6 +909,33 @@ describe('Review', () => {
     expect(
       by($, 'event-current-payload').find('pre').hasClass('gpa-code-coloured')
     ).toBe(true)
+  })
+
+  test('two edits whose times run backwards: the payload as it is now is Grace’s, the last appended', async () => {
+    const editBy = (by: string, at: string): EventHistoryEntry => ({
+      kind: 'payload-edited',
+      at,
+      by,
+      note: 'x',
+      before: null,
+      after: null
+    })
+
+    vi.mocked(findEvent).mockResolvedValue(
+      detail({
+        payloadRevision: 4,
+        history: [
+          editBy('Grace', '2026-11-04T13:47:00.050Z'),
+          editBy('Ada', '2026-11-04T13:47:00.100Z')
+        ]
+      })
+    )
+
+    const { $ } = await review(edited)
+
+    expect(flat(by($, 'event-payload-editor').text())).toContain(
+      'Saved by Grace at 4 Nov 2026 13:47'
+    )
   })
 
   test('a one-line edit to a long payload: the diff compares only what changed', async () => {
@@ -1028,6 +1298,25 @@ describe('Save', () => {
     expect(findEvent).not.toHaveBeenCalled()
   })
 
+  test('Save times out, then the event is opened on History: the held changes, on the Overview', async () => {
+    vi.mocked(editPayload).mockRejectedValue(responseError(504))
+
+    const posted = await request('POST', `${path}/payload`, {
+      text: edited,
+      revision: 3,
+      note: 'Pointed it at the right one.'
+    })
+    const { $ } = await request(
+      'GET',
+      `${path}?tab=history`,
+      undefined,
+      posted.cookie
+    )
+
+    expect(by($, 'event-payload-held').text()).toContain('ref-e2e-005-r2')
+    expect(by($, 'event-history')).toHaveLength(0)
+  })
+
   test('Save times out: the changes held for the editor the 303 opens, with Try again and Cancel', async () => {
     vi.mocked(editPayload).mockRejectedValue(responseError(504))
 
@@ -1308,7 +1597,7 @@ describe('Save and redrive', () => {
   const redrove = (redrive: SaveRedrive) =>
     vi.mocked(editPayload).mockResolvedValue({ payloadRevision: 4, redrive })
 
-  test('both go through, in one call: one banner and one toast for both', async () => {
+  test('both go through, in one call: one banner for both, and no toast', async () => {
     redrove({ outcome: 'redriven' })
 
     const { $ } = await saveAndRedrive()
@@ -1323,9 +1612,36 @@ describe('Save and redrive', () => {
     expect(bannerOf($)).toEqual({
       tone: 'success',
       title: 'Payload saved and redriven.',
-      text: 'The poller will retry it with the edited payload.'
+      text: 'Checking for the result…'
     })
-    expect(toastsOf($)).toEqual([['success', 'Payload saved and redriven']])
+    expect(toastsOf($)).toEqual([])
+  })
+
+  test('the page it returns checks for the result under the title naming both, with or without a script', async () => {
+    redrove({ outcome: 'redriven' })
+
+    const { $ } = await saveAndRedrive()
+
+    expect(watchOf($)).toStrictEqual({
+      ...watching,
+      noScript: {
+        title: 'Payload saved and redriven.',
+        text: 'Reload the page to see how it went.',
+        reload: path
+      },
+      stopped: [
+        [
+          'Payload saved and redriven.',
+          'Not retried yet. Stopped checking after 30 seconds.',
+          path
+        ],
+        [
+          'Payload saved and redriven.',
+          'Still retrying: of attempts have failed so far. Stopped checking after 30 seconds.',
+          path
+        ]
+      ]
+    })
   })
 
   test('saved, but the redrive failed: saved, and the redrive’s failure after it, not held', async () => {
