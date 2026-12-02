@@ -20,30 +20,19 @@ const id = '665f1c2e9a1b2c3d4e5f6a7b'
 const path = `/dev-ops/events/gas/outbox/${id}`
 
 const deadLetter = {
-  service: 'gas',
-  box: 'outbox',
-  id,
   eventId: '5208709c-e2d5-4870-b6ae-ff168bf65726',
-  type: 'io.onsite.agreement.status.updated',
   eventType: 'AgreementStatusUpdated',
-  targetTopic: null,
   status: 'DEAD_LETTER',
   statusLabel: 'Dead letter',
   statusRole: 'error',
-  statusRetrying: false,
   attempts: '5/5',
   createdAt: '2026-10-13T14:53:22.397Z',
   traceId: null,
   expiresAt: null,
   purgeDeletionDate: '2027-02-02T00:00:00.000Z',
-  lastError: null,
-  errorKey: null,
-  attemptHistory: [],
   payload: { id: 'abc' },
   payloadRevision: 0,
-  completionDate: null,
-  lastResubmissionDate: null,
-  lastRedrive: null,
+  history: [],
   record: null
 } as unknown as EventDetail
 

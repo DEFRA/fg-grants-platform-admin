@@ -1029,7 +1029,6 @@ export const configEvent = (
   status: 'COMPLETED',
   statusLabel: 'Completed',
   statusRole: 'success',
-  statusRetrying: false,
   createdAt: '2026-09-10T15:24:58.000Z',
   latency: 'took 371ms',
   latencyTitle: 'Received to completed',

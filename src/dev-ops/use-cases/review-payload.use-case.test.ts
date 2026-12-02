@@ -20,8 +20,7 @@ const event = (overrides: Partial<EventDetail> = {}): EventDetail =>
     statusLabel: 'Dead letter',
     payloadRevision: 3,
     payload: { data: { sbi: '1' } },
-    attemptHistory: [],
-    lastRedrive: null,
+    history: [],
     ...overrides
   }) as EventDetail
 

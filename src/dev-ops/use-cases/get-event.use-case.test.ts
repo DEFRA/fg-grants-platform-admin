@@ -16,25 +16,21 @@ const key: EventKey = {
 }
 
 const detail: EventDetail = {
-  service: 'gas',
-  box: 'outbox',
-  id: '665f1c2e9a1b2c3d4e5f6a7b',
   eventId: '3f2c1a0e-1111-2222-3333-444455556666',
-  type: 'case.status.updated',
   eventType: 'CaseStatusUpdated',
-  targetTopic: 'gas__sns__update_case_status_fifo',
   status: 'DEAD_LETTER',
   statusLabel: 'Dead letter',
   statusRole: 'error',
-  statusRetrying: false,
   attempts: '5/5',
   createdAt: '2026-06-16T10:00:00.000Z',
-  lastError: null,
-  attemptHistory: [],
   payload: { data: { caseRef: 'GLD-9B2' } },
-  completionDate: null,
-  lastResubmissionDate: null,
-  lastRedrive: null
+  traceId: null,
+  expiresAt: null,
+  purgeDeletionDate: null,
+  payloadRevision: 0,
+  payloadIsPlainJson: true,
+  record: null,
+  history: []
 }
 
 const composed = (overrides: Partial<EventDetail> = {}): EventDetail => ({

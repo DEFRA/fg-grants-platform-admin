@@ -103,7 +103,6 @@ const outboxEvent = {
   status: 'DEAD_LETTER',
   statusLabel: 'Dead letter',
   statusRole: 'error' as const,
-  statusRetrying: false,
   createdAt: '2026-10-13T14:05:00.000Z',
   latency: null,
   latencyTitle: 'Published'
@@ -902,7 +901,7 @@ describe('the Events tab', () => {
 describe('the Raw tab', () => {
   const rawPath = `${path}?tab=raw`
 
-  test('prints the stored document as stored, every object and list closed, with Copy', async () => {
+  test('prints the stored document as stored, every object and list open, with Copy', async () => {
     givenTab({ document: toStoredBase64(storedApplication), storedBytes: 512 })
 
     const { $ } = await viewPage(rawPath)
@@ -920,13 +919,35 @@ describe('the Raw tab', () => {
       "  clientRef: 'gld-ssp-x9v',",
       "  code: 'woodland',",
       "  submittedAt: ISODate('2026-10-01T09:00:00.000Z'),",
-      '  answers: { … 3 fields },',
-      '  identifiers: { … 2 fields },',
+      '  answers: {',
+      '    hectares: 12,',
+      '    parcelCount: 2,',
+      '    parcels: [',
+      '      {',
+      "        id: 'SX1',",
+      '        area: {',
+      '          ha: 1.5',
+      '        }',
+      '      },',
+      '      {',
+      "        id: 'SX2',",
+      '        area: {',
+      '          ha: 10.5',
+      '        }',
+      '      }',
+      '    ]',
+      '  },',
+      '  identifiers: {',
+      "    sbi: '106000000',",
+      "    frn: '1102000000'",
+      '  },',
       "  sequence: Long('9007199254740993')",
       '}'
     ])
     expect(printout.find('.gpa-doc-code details:not(.m)')).toHaveLength(7)
-    expect(printout.find('details[open]')).toHaveLength(0)
+    expect(
+      printout.find('.gpa-doc-code details:not(.m):not([open])')
+    ).toHaveLength(0)
     expect(card.find('pre').not(printout.find('.gpa-doc-code'))).toHaveLength(0)
   })
 

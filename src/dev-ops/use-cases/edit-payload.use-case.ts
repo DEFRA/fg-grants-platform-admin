@@ -15,7 +15,7 @@ import {
   toGasStatusCode
 } from './gas-status.ts'
 import type { GasFailure } from './gas-status.ts'
-import type { RedriveResult } from './redrive-event.use-case.ts'
+import type { RedriveOutcome } from './redrive-event.use-case.ts'
 
 /**
  * `conflict`: the event can no longer be edited, so the page names the state it is in.
@@ -31,6 +31,13 @@ export type EditOutcome =
   | 'timed-out'
   | 'unavailable'
 
+/** The redrive that followed a save that landed. */
+export interface SavedRedrive {
+  outcome: Extract<RedriveOutcome, 'redriven' | 'conflict' | 'unavailable'>
+  /** Only a conflict reports one. */
+  status: string | null
+}
+
 export interface EditResult {
   outcome: EditOutcome
   /** Only a conflict reports one. */
@@ -40,7 +47,7 @@ export interface EditResult {
   /** Only a save that went unanswered or failed reports one. */
   failure: GasFailure | null
   /** Save and redrive: the redrive that followed a save that landed. */
-  redrive: RedriveResult | null
+  redrive: SavedRedrive | null
   /** Only a stale save reports one: the event as it is now, null when GAS couldn't read it again. */
   current: EventDetail | null
 }
@@ -147,32 +154,23 @@ const logOutcome = (key: EventKey, { outcome }: EditResult) => {
   )
 }
 
-const redriven: RedriveResult = {
-  outcome: 'redriven',
-  status: null,
-  failure: null
-}
+const redriven: SavedRedrive = { outcome: 'redriven', status: null }
 
 /** GAS saved, then couldn't redrive: a redrive that failed, the save standing. */
-const redriveFailed: RedriveResult = {
-  outcome: 'unavailable',
-  status: null,
-  failure: { kind: 'errored' }
-}
+const redriveFailed: SavedRedrive = { outcome: 'unavailable', status: null }
 
 const settledRedrives = { redriven, failed: redriveFailed }
 
 const toRedriveConflict = ({
   status,
   statusLabel
-}: Extract<SaveRedrive, { outcome: 'conflict' }>): RedriveResult => ({
+}: Extract<SaveRedrive, { outcome: 'conflict' }>): SavedRedrive => ({
   outcome: 'conflict',
-  status: statusLabel ?? status,
-  failure: null
+  status: statusLabel ?? status
 })
 
 /** The redrive GAS made after the save, in the words a redrive of its own is reported in. */
-const toRedrive = (redrive: SaveRedrive | null): RedriveResult | null => {
+const toRedrive = (redrive: SaveRedrive | null): SavedRedrive | null => {
   if (redrive === null) {
     return null
   }
@@ -182,7 +180,7 @@ const toRedrive = (redrive: SaveRedrive | null): RedriveResult | null => {
     : settledRedrives[redrive.outcome]
 }
 
-/** `actor` goes to the backend on `x-actor`, so `lastEdit` names a person. Save and redrive is one call: GAS redrives a save that landed. */
+/** `actor` goes to the backend on `x-actor`, so the edit's history entry names a person. Save and redrive is one call: GAS redrives a save that landed. */
 export const editPayloadUseCase = async (
   key: EventKey,
   edit: PayloadEdit,

@@ -27,6 +27,8 @@ import {
   viewLegacyAgreementsRoute
 } from './routes/legacy-agreements.route.ts'
 import { viewOverviewRoute } from './routes/overview.route.ts'
+import { eventResultRoute } from './routes/event-result.route.ts'
+import { eventStatusRoute } from './routes/event-status.route.ts'
 import { purgeEventRoute } from './routes/purge-event.route.ts'
 import {
   viewApplicationRoute,
@@ -106,6 +108,8 @@ export const devOps = {
               viewWorkflowRoute,
               viewCurrentWorkflowRoute,
               viewEventRoute,
+              eventStatusRoute,
+              eventResultRoute,
               viewAccessTokensRoute,
               viewTimesRoute,
               runExploreRoute,
