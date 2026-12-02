@@ -22,6 +22,10 @@ import {
   downloadJsonRoute
 } from './routes/download-explore.route.ts'
 import { runExploreRoute, viewExploreRoute } from './routes/explore.route.ts'
+import {
+  importLegacyAgreementsRoute,
+  viewLegacyAgreementsRoute
+} from './routes/legacy-agreements.route.ts'
 import { viewOverviewRoute } from './routes/overview.route.ts'
 import { purgeEventRoute } from './routes/purge-event.route.ts'
 import {
@@ -115,7 +119,9 @@ export const devOps = {
               reviewPayloadRoute,
               savePayloadRoute,
               ...accessTokenWriteRoutes,
-              saveTimesRoute
+              saveTimesRoute,
+              viewLegacyAgreementsRoute,
+              importLegacyAgreementsRoute
             ])
           )
         )
