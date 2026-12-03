@@ -6,12 +6,7 @@ import { toSafeFrom } from './event-page.view-model.ts'
 
 /** Each page Dev Ops answers with when it has nothing to show. */
 export type StatusState =
-  | 'not-found'
-  | 'bad-request'
-  | 'no-role'
-  | 'refused'
-  | 'error'
-  | 'catalogue'
+  'not-found' | 'bad-request' | 'no-role' | 'refused' | 'error' | 'catalogue'
 
 /** Only a missing role is about the user's roles; any other 403 refused the request itself. */
 const toForbiddenState = (message: string): StatusState =>

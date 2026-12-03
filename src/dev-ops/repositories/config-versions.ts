@@ -6,10 +6,7 @@ export interface VersionRef {
 }
 
 export type FetchStatus =
-  | 'pending'
-  | 'fetched'
-  | 'transient_error'
-  | 'permanent_error'
+  'pending' | 'fetched' | 'transient_error' | 'permanent_error'
 
 /** Whether the service holds the file, and its own fetch status for it. */
 export interface DefinitionFile {
@@ -33,11 +30,7 @@ export interface VersionSummary {
 }
 
 export type DefinitionFetchReason =
-  | 'missing'
-  | 'forbidden'
-  | 'timeout'
-  | 'unparseable'
-  | 'invalid'
+  'missing' | 'forbidden' | 'timeout' | 'unparseable' | 'invalid'
 
 /** What the service did with one file it had not stored when the fetch began. */
 export type DefinitionFetchFile<F extends string = string> =

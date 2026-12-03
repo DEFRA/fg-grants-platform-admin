@@ -37,8 +37,7 @@ export interface TabError extends Message {
 
 /** A tab with nothing to show: its read failed, or the source sent nothing and didn't say why. */
 export type TabNotice =
-  | { kind: 'error'; error: TabError }
-  | { kind: 'nothing'; title: string }
+  { kind: 'error'; error: TabError } | { kind: 'nothing'; title: string }
 
 export type EventsTab =
   | TabNotice

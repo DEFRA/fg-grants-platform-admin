@@ -67,7 +67,7 @@ export const reviewPayloadRoute: ServerRoute = {
       back: step === 'edit',
       note
     }
-    const key = toEventKey(request.params)
+    const key = toEventKey(request.params as Record<string, string>)
     const review = await reviewPayloadUseCase(key, submission)
     const page = toEventPage({
       result: review.result,

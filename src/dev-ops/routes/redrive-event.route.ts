@@ -71,7 +71,7 @@ export const redriveEventRoute: ServerRoute = {
     }
   },
   async handler(request: Request, h: ResponseToolkit) {
-    const key = toEventKey(request.params)
+    const key = toEventKey(request.params as Record<string, string>)
     const { back: from, tab } = request.payload as {
       back?: string
       tab?: string

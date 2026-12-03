@@ -11,8 +11,7 @@ export interface NewClaimableItemResponse extends Omit<Claims, 'claims'> {
 }
 
 export type NewClaimableItem =
-  | { kind: 'page'; claimableItem: NewClaimableItemResponse }
-  | ConflictRefusal
+  { kind: 'page'; claimableItem: NewClaimableItemResponse } | ConflictRefusal
 
 export const viewNewClaimableItemUseCase = async (
   code: string,

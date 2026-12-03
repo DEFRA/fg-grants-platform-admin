@@ -19,12 +19,7 @@ import type { GasFailure } from './gas-status.ts'
  * `rejected`: the backend answered and refused the request, which is not the same as being down.
  */
 export type PurgeOutcome =
-  | 'purged'
-  | 'conflict'
-  | 'not-found'
-  | 'rejected'
-  | 'timed-out'
-  | 'unavailable'
+  'purged' | 'conflict' | 'not-found' | 'rejected' | 'timed-out' | 'unavailable'
 
 export interface PurgeResult {
   outcome: PurgeOutcome

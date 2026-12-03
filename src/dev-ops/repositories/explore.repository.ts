@@ -146,11 +146,7 @@ export interface ExploreAnswer {
  * deadline, its windows, its size, or a later window that couldn't be read.
  */
 export type ExploreDownloadStop =
-  | 'rows'
-  | 'time'
-  | 'windows'
-  | 'bytes'
-  | 'error'
+  'rows' | 'time' | 'windows' | 'bytes' | 'error'
 
 /** `rows`: the row limit the download ran with, a limit the query typed included. */
 export interface ExploreDownload {
@@ -265,8 +261,7 @@ export interface ExploreStreamEnd {
 }
 
 export type ExploreStreamLine =
-  | { row: ExploreStreamRow }
-  | { end: ExploreStreamEnd }
+  { row: ExploreStreamRow } | { end: ExploreStreamEnd }
 
 export interface ExploreStream {
   header: ExploreStreamHeader

@@ -930,22 +930,20 @@ const tokenWrites: Row[] = [
   ...[
     ['with the list', [listed]],
     ['with no list GAS could read', null]
-  ].map(
-    ([how, list]): Row => ({
-      name: `a token for a client with active tokens, not confirmed, ${how}`,
-      method: 'POST',
-      url: '/dev-ops/clients/gas/tokens',
-      payload: newToken,
-      gas: {
-        [issueCall]: tokenRefusal(409, 'HAS_ACTIVE', list as object[] | null, {
-          active: 1
-        })
-      },
-      calls: [issueCall],
-      status: statusCodes.ok,
-      drawn: 'shell'
-    })
-  ),
+  ].map(([how, list]): Row => ({
+    name: `a token for a client with active tokens, not confirmed, ${how}`,
+    method: 'POST',
+    url: '/dev-ops/clients/gas/tokens',
+    payload: newToken,
+    gas: {
+      [issueCall]: tokenRefusal(409, 'HAS_ACTIVE', list as object[] | null, {
+        active: 1
+      })
+    },
+    calls: [issueCall],
+    status: statusCodes.ok,
+    drawn: 'shell'
+  })),
   {
     name: 'a token for CW, when GAS could not reach CW',
     method: 'POST',
@@ -1142,21 +1140,19 @@ const recordRows = (
   document: string
 ): Row[] => [
   ...tabs.flatMap(([tab, query]) =>
-    recordNames.map(
-      ([named, given]): Row => ({
-        name: `${noun}’s ${tab}, ${named}`,
-        url: `${url}${query}`,
-        gas: {
-          [call]: withShell({
-            ...recordPage(header({ names: given })),
-            ...(tab === 'Raw' && { document })
-          })
-        },
-        calls: [call],
-        status: statusCodes.ok,
-        drawn: 'shell'
-      })
-    )
+    recordNames.map(([named, given]): Row => ({
+      name: `${noun}’s ${tab}, ${named}`,
+      url: `${url}${query}`,
+      gas: {
+        [call]: withShell({
+          ...recordPage(header({ names: given })),
+          ...(tab === 'Raw' && { document })
+        })
+      },
+      calls: [call],
+      status: statusCodes.ok,
+      drawn: 'shell'
+    }))
   ),
   {
     name: `${noun} GAS has not got`,
@@ -1328,16 +1324,14 @@ const versionPages: Row[] = [
     ['unreadable', { outcome: 'unreadable' }],
     ['unavailable', { outcome: 'unavailable' }],
     ['null, the workflow not stored', null]
-  ].map(
-    ([name, grantStatusMap]): Row => ({
-      name: `a workflow version’s Phases, its grant status map ${name}`,
-      url: '/dev-ops/workflows/woodland/1.2.0?tab=phases',
-      gas: { [phasesCall]: phases(grantStatusMap as object | null) },
-      calls: [phasesCall],
-      status: statusCodes.ok,
-      drawn: 'shell'
-    })
-  ),
+  ].map(([name, grantStatusMap]): Row => ({
+    name: `a workflow version’s Phases, its grant status map ${name}`,
+    url: '/dev-ops/workflows/woodland/1.2.0?tab=phases',
+    gas: { [phasesCall]: phases(grantStatusMap as object | null) },
+    calls: [phasesCall],
+    status: statusCodes.ok,
+    drawn: 'shell'
+  })),
   {
     name: 'a workflow version’s Phases GAS has not got',
     url: '/dev-ops/workflows/woodland/9.9.9?tab=phases',

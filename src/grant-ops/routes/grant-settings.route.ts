@@ -74,7 +74,7 @@ export const saveGrantSettingsRoute: ServerRoute = {
     }
   },
   async handler(request: Request, h: ResponseToolkit) {
-    const { code } = request.params
+    const { code } = request.params as { code: string }
     const { status } = request.payload as { status?: unknown }
     try {
       if (status !== 'open' && status !== 'closed') {

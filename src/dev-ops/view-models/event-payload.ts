@@ -82,10 +82,7 @@ type PayloadHeld = {
 } & HeldSave
 
 export type PayloadModel =
-  | PayloadView
-  | PayloadEditor
-  | PayloadReview
-  | PayloadHeld
+  PayloadView | PayloadEditor | PayloadReview | PayloadHeld
 
 const editHrefOf = (context: EventContext): string | null =>
   context.state.redrivable ? toSelfHref(context, ['edit', 'payload']) : null

@@ -4,9 +4,7 @@ import { readPayload, toEditText } from './edit-payload-command.ts'
 
 /** Someone else's edit landed after this editor opened: the text is kept, and set against the payload as it is now. */
 export type EditProblem =
-  | PayloadProblem
-  | { kind: 'stale' }
-  | { kind: 'unchanged' }
+  PayloadProblem | { kind: 'stale' } | { kind: 'unchanged' }
 
 /** Where a review or a save leaves the operator. The stored payload is never in it: the page reads that for itself. */
 export type PayloadEditStep =

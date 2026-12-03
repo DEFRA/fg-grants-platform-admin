@@ -25,9 +25,7 @@ export interface QuestionRow {
 
 /** What a phase's section holds in place of a table. */
 type QuestionsNotice =
-  | { kind: 'empty' }
-  | { kind: 'any' }
-  | { kind: 'problem'; text: string }
+  { kind: 'empty' } | { kind: 'any' } | { kind: 'problem'; text: string }
 
 export interface QuestionsSection {
   title: string
@@ -41,8 +39,7 @@ export interface QuestionsSection {
 }
 
 export type QuestionsView =
-  | { kind: 'sections'; sections: QuestionsSection[] }
-  | { kind: 'no-phases' }
+  { kind: 'sections'; sections: QuestionsSection[] } | { kind: 'no-phases' }
 
 /** A word's text alone, whatever draws it. */
 const wordText = (word: Word): string =>

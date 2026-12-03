@@ -265,12 +265,14 @@ export interface ExplorePage {
 }
 
 const toQueries = (recent: RecentQuery[], now: Date) => ({
-  recent: recent.map(
-    ({ id, q }): ExploreMenuItem => ({ text: toRecentLabel(q), value: id })
-  ),
-  examples: toExamples(now).map(
-    ({ slug, label }): ExploreMenuItem => ({ text: label, value: slug })
-  )
+  recent: recent.map(({ id, q }): ExploreMenuItem => ({
+    text: toRecentLabel(q),
+    value: id
+  })),
+  examples: toExamples(now).map(({ slug, label }): ExploreMenuItem => ({
+    text: label,
+    value: slug
+  }))
 })
 
 const tryAgain = (title: string, href: string): ExploreAlert => ({

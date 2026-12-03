@@ -25,10 +25,7 @@ interface Move {
 }
 
 type OnSubmit =
-  | 'cant-claim'
-  | 'waits-for-approval'
-  | 'requests-payment'
-  | 'no-payment-file'
+  'cant-claim' | 'waits-for-approval' | 'requests-payment' | 'no-payment-file'
 
 type Warning =
   | { kind: 'materialised-claim' | 'no-claimable-at' }

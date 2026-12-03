@@ -13,11 +13,7 @@ import type { GasFailure } from './gas-status.ts'
 
 /** `conflict`: the event is no longer dead-lettered, so the page names the state it is in. */
 export type RedriveOutcome =
-  | 'redriven'
-  | 'conflict'
-  | 'not-found'
-  | 'timed-out'
-  | 'unavailable'
+  'redriven' | 'conflict' | 'not-found' | 'timed-out' | 'unavailable'
 
 interface RedriveResult {
   outcome: RedriveOutcome

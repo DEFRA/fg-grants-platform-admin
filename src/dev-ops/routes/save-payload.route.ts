@@ -199,7 +199,7 @@ export const savePayloadRoute: ServerRoute = {
     }
   },
   async handler(request: Request, h: ResponseToolkit) {
-    const key = toEventKey(request.params)
+    const key = toEventKey(request.params as Record<string, string>)
     const {
       text,
       revision,

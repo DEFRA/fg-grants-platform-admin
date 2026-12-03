@@ -75,7 +75,7 @@ export const purgeEventRoute: ServerRoute = {
     }
   },
   async handler(request: Request, h: ResponseToolkit) {
-    const key = toEventKey(request.params)
+    const key = toEventKey(request.params as Record<string, string>)
     const {
       back: from,
       reasonCode,

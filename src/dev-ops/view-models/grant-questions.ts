@@ -36,8 +36,7 @@ export interface QuestionRule {
 
 /** The phase's code and name, or its 1-based place when it has no usable code. */
 export type PhaseTitle =
-  | { code: string; name: string | null }
-  | { index: number }
+  { code: string; name: string | null } | { index: number }
 
 interface SchemaBody {
   kind: 'schema'
@@ -48,8 +47,7 @@ interface SchemaBody {
 }
 
 type QuestionsBody =
-  | SchemaBody
-  | { kind: 'accepts-any' | 'rejects-all' | 'not-a-schema' }
+  SchemaBody | { kind: 'accepts-any' | 'rejects-all' | 'not-a-schema' }
 
 export type GrantQuestionsCard =
   | ({ title: PhaseTitle; usedByGas: boolean } & QuestionsBody)
@@ -58,8 +56,7 @@ export type GrantQuestionsCard =
   | { title: { index: number }; usedByGas: boolean; kind: 'not-an-object' }
 
 export type GrantQuestionsTab =
-  | { kind: 'cards'; cards: GrantQuestionsCard[] }
-  | { kind: 'no-phases' }
+  { kind: 'cards'; cards: GrantQuestionsCard[] } | { kind: 'no-phases' }
 
 /** Where a walk is: the root that holds `$defs`, the refs it has followed, and how deep it is. */
 interface Walk {

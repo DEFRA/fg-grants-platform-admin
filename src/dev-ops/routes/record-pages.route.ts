@@ -158,7 +158,7 @@ const missingView = (
 ) => {
   const missing = toRecordMissing(
     record,
-    request.params,
+    request.params as Record<string, string>,
     state,
     { request, catalogue },
     failure
@@ -312,7 +312,7 @@ const currentVersionRoute = ({
     pre: [{ method: toRetiredTabRedirect(record) }]
   },
   async handler(request: Request, h: ResponseToolkit) {
-    const { code: asked } = request.params
+    const { code: asked } = request.params as { code: string }
     const { tab, back, status } =
       request.query as unknown as RecordPageQuery<string>
     const from = toSafeFrom(back)
