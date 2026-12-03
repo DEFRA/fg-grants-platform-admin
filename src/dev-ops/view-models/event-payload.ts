@@ -1,3 +1,5 @@
+import { docFromJson } from '../views/components/core/doc.ts'
+import type { BsonValue } from './explore-bson.ts'
 import { toEditText } from '../use-cases/edit-payload-command.ts'
 import type { PayloadEditStep } from '../use-cases/edit-payload-step.ts'
 import { toOpenedStep, toStoredJson } from '../use-cases/edit-payload-step.ts'
@@ -40,6 +42,7 @@ export interface PayloadAsks {
 interface PayloadView {
   mode: 'view'
   text: string
+  doc: BsonValue
   edited: boolean
   editHref: string | null
 }
@@ -90,6 +93,7 @@ const editHrefOf = (context: EventContext): string | null =>
 const toView = (context: EventContext): PayloadView => ({
   mode: 'view',
   text: toStoredJson(context.event),
+  doc: docFromJson(context.event.payload),
   edited: newestEntry(context.event.history, 'payload-edited') !== null,
   editHref: editHrefOf(context)
 })

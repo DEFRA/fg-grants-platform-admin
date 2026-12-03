@@ -10,8 +10,8 @@
     {{ gpa.CopyButton({ value: p.text, text: 'Copy' }) }}
     {%- if p.editHref %}{{ gpa.Button({ text: 'Edit', label: 'Edit payload', size: 'sm', iconStart: 'pencil', href: p.editHref, testId: 'event-edit' }) }}{% endif -%}
   {%- endset -%}
-  {%- call gpa.Card({ title: 'Payload', id: null if banner else landing, actions: cardActions, testId: 'event-payload' }) -%}
-    {{ gpa.Code({ block: true, code: p.text, label: 'Payload', language: 'json' }) }}
+  {%- call gpa.Card({ padded: true, title: 'Payload', id: null if banner else landing, actions: cardActions, testId: 'event-payload' }) -%}
+    {{ gpa.DocPrintout({ doc: p.doc, expand: 'all', label: 'Payload', testId: 'event-payload-document' }) }}
   {%- endcall -%}
 
 {%- elif p.mode == 'edit' -%}

@@ -5,7 +5,6 @@ import {
   storedApplication,
   toStoredBase64
 } from '../use-cases/test-fixtures.ts'
-import { DOC_DEPTH } from '../views/components/core/doc.ts'
 import { toRawTab, toSize } from './record-raw-tab.ts'
 
 vi.mock(import('../../common/logger.ts'))
@@ -27,7 +26,7 @@ describe('toRawTab', () => {
 
     expect(tab.kind).toBe('document')
     expect(tab).toMatchObject({
-      expand: DOC_DEPTH,
+      expand: 'all',
       doc: {
         t: 'object',
         entries: expect.arrayContaining([

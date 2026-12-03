@@ -1,5 +1,4 @@
 import { logger } from '../../common/logger.ts'
-import { DOC_DEPTH } from '../views/components/core/doc.ts'
 import type { RecordSectionError } from '../use-cases/record-reads.ts'
 import { kindOf, readBase64, toEjson, toPrinted } from './explore-bson.ts'
 import type { BsonValue } from './explore-bson.ts'
@@ -8,7 +7,7 @@ import type { Message, TabNotice } from './record-events-tab.ts'
 
 export type RawTab =
   | TabNotice
-  | { kind: 'document'; doc: BsonValue; ejson: string; expand: number }
+  | { kind: 'document'; doc: BsonValue; ejson: string; expand: 'all' }
   | { kind: 'too-large'; text: string }
 
 export interface RawCopy {
@@ -55,7 +54,7 @@ const toDocumentTab = (base64: string, noun: string, error: RawTab): RawTab => {
       kind: 'document',
       doc: toPrinted(stored),
       ejson: toEjson(stored),
-      expand: DOC_DEPTH
+      expand: 'all'
     }
   } catch (failure) {
     logger.warn(`The stored ${noun} isn’t readable as BSON: ${kindOf(failure)}`)

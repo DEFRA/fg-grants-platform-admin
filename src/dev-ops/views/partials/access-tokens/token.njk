@@ -28,7 +28,7 @@
         {{ gpa.Fact({ label: 'Expires', html: expires }) }}
       {%- endcall -%}
       {%- call gpa.Card({ title: 'Stored document', actions: gpa.CopyButton({ value: t.ejson, text: 'Copy' }), padded: true, testId: 'token-stored' }) -%}
-        {{ gpa.DocPrintout({ doc: t.doc, label: 'Stored document', testId: 'token-document' }) }}
+        {{ gpa.DocPrintout({ doc: t.doc, expand: 'all', label: 'Stored document', testId: 'token-document' }) }}
       {%- endcall -%}
     {%- endcall -%}
   {%- endcall -%}

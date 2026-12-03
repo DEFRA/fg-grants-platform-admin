@@ -28,7 +28,11 @@ import {
   revokeAccessTokenUseCase,
   rotateAccessTokenUseCase
 } from '../use-cases/access-tokens.use-case.ts'
-import { storedToken, storedTokenDocument } from '../use-cases/test-fixtures.ts'
+import {
+  storedToken,
+  storedTokenDocument,
+  toStoredBase64
+} from '../use-cases/test-fixtures.ts'
 
 vi.mock(import('../repositories/lists.repository.ts'))
 vi.mock(import('../use-cases/shell-catalogue.ts'))
@@ -609,6 +613,31 @@ describe('the drawer', () => {
     expect(
       $(`tr:has(a[data-gpa-open="token-${ids.dated}"])`).hasClass('is-selected')
     ).toBe(true)
+  })
+
+  test('the stored document opens every level and every list item', async () => {
+    vi.mocked(listAccessTokensUseCase).mockResolvedValueOnce(
+      listed([
+        token({
+          document: toStoredBase64({
+            ...storedToken,
+            _id: new ObjectId(ids.active),
+            scopes: { a: { b: { c: { d: { e: { f: { g: 1 } } } } } } },
+            history: [1, 2, 3, 4, 5, 6, 7]
+          })
+        })
+      ])
+    )
+
+    const { $ } = await get(`/dev-ops/clients/gas?token=${ids.active}`)
+    const printout = drawerOf($, ids.active).find(
+      '[data-testid="token-document"]'
+    )
+
+    expect(printout.find('details')).not.toHaveLength(0)
+    expect(printout.find('details:not([open])')).toHaveLength(0)
+    expect(printout.text()).not.toContain('more')
+    expect(linesOf($, printout)).toContain('    7')
   })
 
   test('Expiring soon', async () => {
