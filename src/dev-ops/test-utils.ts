@@ -80,8 +80,7 @@ export const resetsOnOpen = ($: CheerioAPI, id: string): boolean =>
 
 /** What the fake GAS answers a call with: a body, a refusal with or without one, or no answer at all. */
 export type GasAnswer =
-  | { status?: number; body?: unknown }
-  | { fail: 'timeout' | 'refused' }
+  { status?: number; body?: unknown } | { fail: 'timeout' | 'refused' }
 
 /** Keyed `METHOD /grant-admin/path/{param}`, as the calls are listed. */
 export type FakeGas = Record<string, GasAnswer>

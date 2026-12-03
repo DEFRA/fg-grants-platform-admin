@@ -49,8 +49,7 @@ export type TokenFailure =
 export type ListFailure = TokenFailure | { outcome: 'unlisted' }
 
 export type ListResult =
-  | { outcome: 'done'; tokens: ListedToken[] }
-  | ListFailure
+  { outcome: 'done'; tokens: ListedToken[] } | ListFailure
 
 /** The page a write is answered with is drawn from the list in the write's own answer. */
 type Listed<T> = T & { list: ListResult }
@@ -59,13 +58,11 @@ export type WriteFailure = Listed<TokenFailure>
 
 /** The raw token lives in this result and in the page rendered from it, nowhere else. */
 export type IssueResult =
-  | Listed<{ outcome: 'issued'; raw: string; token: ApiToken }>
-  | WriteFailure
+  Listed<{ outcome: 'issued'; raw: string; token: ApiToken }> | WriteFailure
 
 /** A new token's result: or, with nothing issued, the client's active tokens, said once in case a rotation was meant. */
 export type NewTokenResult =
-  | IssueResult
-  | Listed<{ outcome: 'has-active'; active: number }>
+  IssueResult | Listed<{ outcome: 'has-active'; active: number }>
 
 export type WriteResult = { outcome: 'done' } | WriteFailure
 

@@ -7,8 +7,7 @@ const msPerMinute = 60 * 1000
 
 /** A stored time as the page writes it: an instant in a `<time>`, anything else GAS found there as stored. */
 export type RecordTime =
-  | TimeText
-  | { datetime: null; text: string; title: null }
+  TimeText | { datetime: null; text: string; title: null }
 
 /** Null where nothing is stored; a malformed date is shown as it is, never read as another. */
 export const toRecordTime = (

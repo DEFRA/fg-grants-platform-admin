@@ -23,10 +23,7 @@ export type {
  * fetch that stopped part-way, after some files were stored.
  */
 export type DefinitionFetchOutcome =
-  | 'fetched'
-  | 'not-found'
-  | 'timed-out'
-  | 'unavailable'
+  'fetched' | 'not-found' | 'timed-out' | 'unavailable'
 
 export interface DefinitionFetchResult<F extends string = string> {
   outcome: DefinitionFetchOutcome

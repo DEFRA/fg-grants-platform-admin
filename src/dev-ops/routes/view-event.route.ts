@@ -58,7 +58,7 @@ export const viewEventRoute: ServerRoute = {
     }
   },
   async handler(request: Request, h: ResponseToolkit) {
-    const key = toEventKey(request.params)
+    const key = toEventKey(request.params as Record<string, string>)
     // Taken before the event is read, so a write's message, a rejected form
     // and a held save are spent on this render whatever the read then says.
     const [notice] = request.yar.flash(redriveNoticeKey)

@@ -11,21 +11,11 @@ const rowTermPattern = /(^|[^\w'"@$])@\./
 const rootPattern = /\$\.([A-Za-z_$][\w$]*)/g
 
 export type MappingKind =
-  | 'literal'
-  | 'reference'
-  | 'expression'
-  | 'list'
-  | 'collection'
-  | 'object'
+  'literal' | 'reference' | 'expression' | 'list' | 'collection' | 'object'
 
 /** The operator's word for where a value comes from. */
 export type ComesFrom =
-  | 'fixed'
-  | 'empty'
-  | 'copied'
-  | 'calculated'
-  | 'list'
-  | 'for each'
+  'fixed' | 'empty' | 'copied' | 'calculated' | 'list' | 'for each'
 
 export interface MappingValue {
   /** An expression without its `jsonata:` prefix: its Comes from says it. */

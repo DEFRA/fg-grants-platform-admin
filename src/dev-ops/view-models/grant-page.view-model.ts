@@ -203,8 +203,7 @@ const toTabModels = (tab: GrantTabId, input: TabInput): TabModels => {
     Object.keys(tabModels).map((id) => [id, null])
   ) as TabModels
   const build = tabModels[tab as keyof typeof tabModels] as
-    | ((input: TabInput) => unknown)
-    | undefined
+    ((input: TabInput) => unknown) | undefined
 
   return build ? { ...models, [tab]: build(input) } : models
 }

@@ -160,7 +160,10 @@ describe('Grants and Workflows', () => {
     ])
     expect(toVersionColumn(bucket)).toBe('version')
     expect(
-      toFactLabel(bucket, bucket.facts.find(({ name }) => name === fact)!)
+      toFactLabel(
+        bucket,
+        bucket.facts.find(({ name }) => name === fact)!
+      )
     ).toBe('Stored')
   })
 

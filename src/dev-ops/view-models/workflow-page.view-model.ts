@@ -31,8 +31,7 @@ import { toVersionName } from './record-type.ts'
 
 /** The grant version of the same code and version, linked when GAS has it. */
 export type GrantVersionFact =
-  | { kind: 'link'; text: string; href: string }
-  | { kind: 'text'; text: string }
+  { kind: 'link'; text: string; href: string } | { kind: 'text'; text: string }
 
 /** Who CW lets work the workflow's cases; null while the workflow is not stored. */
 export type RolesFact = Words[] | null

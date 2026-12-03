@@ -35,8 +35,7 @@ interface Button {
 
 /** `code@version`, a link to that version; or the code alone, said to have no version, with nothing to open. */
 export type VersionLink =
-  | { text: string; href: string }
-  | { text: string; href: null }
+  { text: string; href: string } | { text: string; href: null }
 
 export interface RecordTabItem {
   text: string

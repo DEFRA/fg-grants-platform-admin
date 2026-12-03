@@ -19,8 +19,7 @@ export interface LineCell {
 }
 
 type InvoiceLineRow =
-  | { kind: 'line'; cells: LineCell[] }
-  | { kind: 'from'; value: ValueCell }
+  { kind: 'line'; cells: LineCell[] } | { kind: 'from'; value: ValueCell }
 
 type InvoiceLines =
   | { kind: 'lines'; forEach: string | null; rows: InvoiceLineRow[] }

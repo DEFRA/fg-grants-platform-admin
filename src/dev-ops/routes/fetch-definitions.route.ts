@@ -59,7 +59,10 @@ export const fetchDefinitionsRoute = ({
     }
   },
   async handler(request: Request, h: ResponseToolkit) {
-    const { code, version } = request.params
+    const { code, version } = request.params as {
+      code: string
+      version: string
+    }
     const ref = { code, version }
     const { back, tab: asked } = request.payload as {
       back: string

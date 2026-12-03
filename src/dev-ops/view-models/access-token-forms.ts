@@ -41,8 +41,7 @@ export const formStatus = {
 }
 
 export type Parsed<T> =
-  | { ok: true; value: T }
-  | { ok: false; errors: Record<string, string> }
+  { ok: true; value: T } | { ok: false; errors: Record<string, string> }
 
 const ok = <T>(value: T): Parsed<T> => ({ ok: true, value })
 

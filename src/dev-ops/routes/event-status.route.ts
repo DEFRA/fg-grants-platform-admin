@@ -15,7 +15,9 @@ export const eventStatusRoute: ServerRoute = {
     validate: { params: Joi.object(eventAddress) }
   },
   async handler(request: Request, h: ResponseToolkit) {
-    const check = await getEventStatusUseCase(toEventKey(request.params))
+    const check = await getEventStatusUseCase(
+      toEventKey(request.params as Record<string, string>)
+    )
 
     return check === null ? h.response().code(noAnswerCode) : check
   }

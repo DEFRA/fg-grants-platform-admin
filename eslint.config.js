@@ -1,16 +1,18 @@
-import neostandard from 'neostandard'
+import { neostandard, resolveIgnoresFromGitignore } from 'neostandard'
 import importX from 'eslint-plugin-import-x'
 import vitest from '@vitest/eslint-plugin'
 import { createTypeScriptImportResolver } from 'eslint-import-resolver-typescript'
 
 export default [
-  ...neostandard({
-    env: ['node', 'vitest'],
+  {
     ignores: [
-      ...neostandard.resolveIgnoresFromGitignore(),
+      ...resolveIgnoresFromGitignore(),
       // Generated, never edited by hand: see Dev Ops components in the README.
       'src/dev-ops/views/components/**'
-    ],
+    ]
+  },
+  ...neostandard({
+    env: ['node', 'vitest'],
     noJsx: true,
     noStyle: true,
     ts: true
