@@ -30,7 +30,13 @@ export default defineConfig({
         'src/**/test-utils.ts',
         'src/**/test-fixtures.ts',
         'src/dev-ops/views/components/**'
-      ]
+      ],
+      thresholds: {
+        statements: 90,
+        branches: 90,
+        functions: 90,
+        lines: 90
+      }
     }
   }
 })
