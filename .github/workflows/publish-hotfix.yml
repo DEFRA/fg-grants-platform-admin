@@ -9,9 +9,7 @@ concurrency:
   queue: max
 
 permissions:
-  id-token: write
-  contents: write
-  pull-requests: write
+  contents: read
 
 env:
   AWS_REGION: eu-west-2
@@ -21,6 +19,9 @@ jobs:
   build:
     name: CDP-build-hotfix-workflow
     runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      contents: write
     steps:
       - name: Check out code
         uses: actions/checkout@v7
