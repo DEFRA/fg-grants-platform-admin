@@ -379,7 +379,7 @@ function lines(
   prefix: DocSeg[],
   last: boolean,
   out: DocNode[],
-  expand: number,
+  expand: DocExpand,
 ): void {
   const comma: DocSeg[] = last ? [] : [["op", ","]];
   const line = (segs: DocSeg[]): void => {
@@ -428,7 +428,7 @@ function lines(
   out.push({
     k: "node",
     d,
-    open: d <= Math.min(expand, DOC_DEPTH),
+    open: expand === "all" || d <= Math.min(expand, DOC_DEPTH),
     segs: head.segs,
     shut: ` … ${what} ${v.t === "object" ? "}" : "]"}${last ? "" : ","}`,
     children,
@@ -440,7 +440,7 @@ function open(
   prefix: DocSeg[],
   last: boolean,
   out: DocNode[],
-  expand: number,
+  expand: DocExpand,
 ): void {
   const comma: DocSeg[] = last ? [] : [["op", ","]];
   if (v.t === "object") {
@@ -459,21 +459,22 @@ function open(
   } else if (v.t === "array") {
     out.push({ k: "line", d, segs: tidy([...prefix, ["op", "["]]) });
     const n = v.items.length;
+    const cap = expand === "all" ? n : DOC_ITEMS;
     v.items
-      .slice(0, DOC_ITEMS)
+      .slice(0, cap)
       .forEach((x, i) => lines(x, d + 1, [], i === n - 1, out, expand));
-    if (n > DOC_ITEMS) {
+    if (n > cap) {
       const children: DocNode[] = [];
       v.items
-        .slice(DOC_ITEMS)
+        .slice(cap)
         .forEach((x, i) =>
-          lines(x, d + 1, [], DOC_ITEMS + i === n - 1, children, expand),
+          lines(x, d + 1, [], cap + i === n - 1, children, expand),
         );
       out.push({
         k: "fold",
         kind: "more",
         d: d + 1,
-        summary: [["note", `… ${n - DOC_ITEMS} more`]],
+        summary: [["note", `… ${n - cap} more`]],
         children,
       });
     }
@@ -485,7 +486,8 @@ const shown = (n: DocNode): number =>
   n.k === "node" && n.open
     ? 1 + n.children.reduce((a, c) => a + shown(c), 0)
     : 1;
-export function docModel(doc: BsonValue, expand = 0): DocModel {
+export type DocExpand = number | "all";
+export function docModel(doc: BsonValue, expand: DocExpand = 0): DocModel {
   const all: DocNode[] = [];
   lines(doc, 0, [], true, all, expand);
   return { nodes: all, lines: all.reduce((a, c) => a + shown(c), 0) };
@@ -526,6 +528,28 @@ export function docFromJs(x: unknown): BsonValue {
   return { t: "object", entries: ks.map((k) => [k, docFromJs(o[k])]) };
 }
 
+export function docFromJson(x: unknown): BsonValue {
+  if (x === null || x === undefined || typeof x === "function")
+    return { t: "null" };
+  if (typeof x === "string") return { t: "string", v: x };
+  if (typeof x === "boolean") return { t: "bool", v: x };
+  if (typeof x === "number")
+    return !Number.isFinite(x)
+      ? { t: "null" }
+      : Number.isInteger(x) && Math.abs(x) < 2 ** 31
+        ? { t: "int32", v: x }
+        : { t: "double", v: x };
+  if (Array.isArray(x)) return { t: "array", items: x.map(docFromJson) };
+  if (typeof x !== "object") return { t: "string", v: String(x) };
+  const o = x as Record<string, unknown>;
+  return {
+    t: "object",
+    entries: Object.keys(o)
+      .filter((k) => o[k] !== undefined && typeof o[k] !== "function")
+      .map((k) => [k, docFromJson(o[k])]),
+  };
+}
+
 const esc = (t: string): string =>
   t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 const segsHtml = (segs: DocSeg[]): string => {
@@ -555,7 +579,7 @@ function nodesHtml(nodes: DocNode[], out: string[]): void {
 }
 export function docHtml(
   doc: BsonValue,
-  expand = 0,
+  expand: DocExpand = 0,
 ): { html: string; lines: number } {
   const m = docModel(doc, expand);
   const out: string[] = [];

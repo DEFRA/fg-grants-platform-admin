@@ -8,6 +8,7 @@ import { devOps } from '../index.ts'
 import {
   closeHrefOf,
   isOpenWithoutScript,
+  linesOf,
   resetsOnOpen
 } from '../test-utils.ts'
 import { shellCatalogue } from '../use-cases/shell-catalogue.ts'
@@ -287,25 +288,52 @@ describe('Loaded: a dead letter, every attempt the same', () => {
     )
   })
 
-  test('Payload: the stored JSON, Copy and Edit payload', async () => {
+  test('Payload: the stored JSON printed fully open, Copy and Edit payload', async () => {
     const { $ } = await view()
+    const card = by($, 'event-payload')
+    const printout = by($, 'event-payload-document')
 
-    expect(by($, 'event-payload').find('pre').text()).toContain(
-      '"clientRef": "ref-e2e-005"'
+    expect(card.children('.gpa-card-body').find(printout)).toHaveLength(1)
+    expect(printout.attr('aria-label')).toBe('Payload')
+    expect(linesOf($, printout)).toEqual([
+      '{',
+      "  id: 'abc',",
+      '  data: {',
+      "    clientRef: 'ref-e2e-005',",
+      "    status: 'offered'",
+      '  }',
+      '}'
+    ])
+    expect(card.find('details:not([open])')).toHaveLength(0)
+    expect(card.find('.gpa-code')).toHaveLength(0)
+    expect(card.find('.gpa-card-head gpa-copy').attr('data-value')).toBe(
+      JSON.stringify(detail().payload, null, 2)
     )
-    expect(
-      by($, 'event-payload').find('pre').hasClass('gpa-code-coloured')
-    ).toBe(true)
-    expect(
-      by($, 'event-payload')
-        .find('.gpa-code-key')
-        .toArray()
-        .map((key) => $(key).text())
-    ).toContain('"clientRef"')
     expect(by($, 'event-edit').attr('href')).toBe(`${fromList}&edit=payload`)
     expect(flat(by($, 'event-edit').text())).toBe('Edit')
     expect(by($, 'event-edit').attr('aria-label')).toBe('Edit payload')
     expect(by($, 'event-edited')).toHaveLength(0)
+  })
+
+  test('Payload: objects keyed like Extended JSON print as the objects they are', async () => {
+    given(
+      detail({
+        payload: { when: { $date: 'not-a-date' }, ref: { $oid: 'abc' } }
+      })
+    )
+
+    const { $ } = await view()
+
+    expect(linesOf($, by($, 'event-payload-document'))).toEqual([
+      '{',
+      '  when: {',
+      "    '$date': 'not-a-date'",
+      '  },',
+      '  ref: {',
+      "    '$oid': 'abc'",
+      '  }',
+      '}'
+    ])
   })
 
   test('the dialogs are on the page, closed, for the buttons to open', async () => {

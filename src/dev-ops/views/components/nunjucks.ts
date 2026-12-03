@@ -24,6 +24,7 @@ export { diffLines } from "./core/diff.ts";
 export {
   docClass,
   docFromJs,
+  docFromJson,
   docInline,
   docLine,
   docModel,

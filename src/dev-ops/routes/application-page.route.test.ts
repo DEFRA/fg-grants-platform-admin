@@ -963,6 +963,23 @@ describe('the Raw tab', () => {
     )
   })
 
+  test('opens every level and every list item, past six levels and five items', async () => {
+    givenTab({
+      document: toStoredBase64({
+        a: { b: { c: { d: { e: { f: { g: { h: 1 } } } } } } },
+        items: [1, 2, 3, 4, 5, 6, 7]
+      })
+    })
+
+    const { $ } = await viewPage(rawPath)
+    const printout = part($, 'record-raw-document')
+
+    expect(printout.find('details:not([open])')).toHaveLength(0)
+    expect(printout.text()).not.toContain('more')
+    expect(linesOf($, printout)).toContain('                h: 1')
+    expect(linesOf($, printout)).toContain('    7')
+  })
+
   test('says the tab could not be read when the bytes GAS sent are not BSON', async () => {
     givenTab({ document: Buffer.from('not bson').toString('base64') })
 
