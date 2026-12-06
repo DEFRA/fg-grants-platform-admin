@@ -87,6 +87,7 @@ const page = (
     availableEntitlements,
     claimableEntitlements,
     claims: [],
+    availableTabs: ['claims'],
     access: 'full'
   })
 
@@ -96,6 +97,7 @@ const accessPage = (access: ClaimsAccess) =>
     availableEntitlements: [template()],
     claimableEntitlements: [awaitingClaim()],
     claims: [],
+    availableTabs: ['claims'],
     access
   })
 
@@ -105,6 +107,7 @@ const claimed = (claims: SubmittedClaim[]) =>
     availableEntitlements: [],
     claimableEntitlements: [],
     claims,
+    availableTabs: ['claims'],
     access: 'full'
   }).claimed
 
@@ -182,6 +185,7 @@ describe('toClaimsPage', () => {
       availableEntitlements: [],
       claimableEntitlements: [],
       claims: [],
+      availableTabs: ['claims'],
       access: 'full'
     }).tabs
 
@@ -281,6 +285,7 @@ describe('toClaimsPage', () => {
       availableEntitlements: [template({ claimCode: 'ENT/PA3' })],
       claimableEntitlements: [],
       claims: [],
+      availableTabs: ['claims'],
       access: 'full'
     }).entitlements
 

@@ -66,16 +66,16 @@ const isCurrent = ({ version, versions }: GrantVersionHeader): boolean =>
 const isBlankRole = (overview: GrantVersionPage['overview']): boolean =>
   overview ? !overview.adminRole?.trim() : false
 
-/** GAS refuses administration to everyone while its current version's stored grant has no admin role. */
+/** GAS refuses the grant's settings and allow list to everyone while its current version's stored grant has no admin role. */
 const hasNoAdminRole = ({ header, overview }: GrantVersionPage): boolean =>
   isCurrent(header) && header.files.grant.stored && isBlankRole(overview)
 
 const noAdminRole: VersionAlert = {
   tone: 'warning',
   title:
-    'This grant has no admin role, so GAS refuses administration to everyone.',
+    'This grant has no admin role, so GAS refuses its settings and allow list to everyone.',
   text: [
-    'Administration needs an admin role in the grant definition (',
+    'The settings and allow list need an admin role in the grant definition (',
     { code: 'admin.role' },
     ', such as ',
     { code: 'ROLE_WMP_ADMIN' },

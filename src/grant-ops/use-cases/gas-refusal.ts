@@ -1,3 +1,20 @@
+import Boom from '@hapi/boom'
+
+import { insufficientScope } from '../../common/status-codes.ts'
+import type {
+  RequirementDetail,
+  RequirementRefusalDetail,
+  AddTemplatePage,
+  NotAddableTemplate,
+  RequirementWritten
+} from '../repositories/requirements.repository.ts'
+import {
+  readNotAddableTemplate,
+  readRequirementRefusal
+} from '../repositories/requirements.repository.ts'
+
+export type { FieldRefusal } from '../repositories/requirements.repository.ts'
+
 export interface GasRefusal {
   statusCode: number
   message: string
@@ -26,9 +43,18 @@ export const conflict = 409
 const serviceUnavailable = 503
 
 const gasErrorCodes = {
+  AGREEMENT_NOT_EDITABLE: 'AGREEMENT_NOT_EDITABLE',
   CASEWORKING_ROLES_UNAVAILABLE: 'CASEWORKING_ROLES_UNAVAILABLE',
+  CONCURRENT_MODIFICATION: 'CONCURRENT_MODIFICATION',
   CONFIGURATION_CHANGED: 'CONFIGURATION_CHANGED',
-  ENTITLEMENT_CLAIMED: 'ENTITLEMENT_CLAIMED'
+  ENTITLEMENT_CLAIMED: 'ENTITLEMENT_CLAIMED',
+  REQUIREMENT_ALREADY_COVERED: 'REQUIREMENT_ALREADY_COVERED',
+  REQUIREMENT_ALREADY_REMOVED: 'REQUIREMENT_ALREADY_REMOVED',
+  REQUIREMENT_NOT_FOUND: 'REQUIREMENT_NOT_FOUND',
+  REQUIREMENT_NOT_REMOVED: 'REQUIREMENT_NOT_REMOVED',
+  REQUIREMENT_REVISION_CONFLICT: 'REQUIREMENT_REVISION_CONFLICT',
+  REQUIREMENT_TEMPLATE_NOT_ADDABLE: 'REQUIREMENT_TEMPLATE_NOT_ADDABLE',
+  REQUIREMENTS_ACCESS_DENIED: 'REQUIREMENTS_ACCESS_DENIED'
 } as const
 
 const refusedMessage = 'The backend refused the request.'
@@ -98,3 +124,144 @@ export const isCaseworkingRolesUnavailable = (error: unknown) => {
     readErrorCode(gasError) === gasErrorCodes.CASEWORKING_ROLES_UNAVAILABLE
   )
 }
+
+export const requirementsRoleRefusal = () => Boom.forbidden(insufficientScope)
+
+export const refuseRequirementsAccessDenied = (error: unknown): void => {
+  if (
+    readErrorCode(asGasError(error)) ===
+    gasErrorCodes.REQUIREMENTS_ACCESS_DENIED
+  ) {
+    throw requirementsRoleRefusal()
+  }
+}
+
+export const isAgreementNotEditable = (refusal: GasRefusal) =>
+  refusal.statusCode === conflict &&
+  refusal.errorCode === gasErrorCodes.AGREEMENT_NOT_EDITABLE
+
+export const isRevisionConflict = (refusal: GasRefusal) =>
+  refusal.errorCode === gasErrorCodes.REQUIREMENT_REVISION_CONFLICT
+
+export type RefusalReason =
+  'locked' | 'covered' | 'stale' | 'restored' | 'busy' | 'gone'
+
+const reasonsByCode: Partial<Record<string, RefusalReason>> = {
+  [gasErrorCodes.AGREEMENT_NOT_EDITABLE]: 'locked',
+  [gasErrorCodes.REQUIREMENT_ALREADY_COVERED]: 'covered',
+  [gasErrorCodes.REQUIREMENT_REVISION_CONFLICT]: 'stale',
+  [gasErrorCodes.REQUIREMENT_NOT_REMOVED]: 'restored',
+  [gasErrorCodes.CONCURRENT_MODIFICATION]: 'busy',
+  [gasErrorCodes.REQUIREMENT_ALREADY_REMOVED]: 'gone',
+  [gasErrorCodes.REQUIREMENT_NOT_FOUND]: 'gone'
+}
+
+const isNotAddable = (refusal: GasRefusal | undefined) =>
+  refusal?.errorCode === gasErrorCodes.REQUIREMENT_TEMPLATE_NOT_ADDABLE
+
+/** A template GAS will not add, with how GAS names it if it is one the grant offers; undefined for any other error. */
+export const toNotAddable = (
+  error: unknown
+): { template: NotAddableTemplate | null } | undefined => {
+  const refusal = toGasRefusal(error)
+
+  return isNotAddable(refusal)
+    ? { template: readNotAddableTemplate(refusal?.body) }
+    : undefined
+}
+
+const toRefusalReason = ({ errorCode }: GasRefusal): RefusalReason =>
+  (errorCode && reasonsByCode[errorCode]) || 'gone'
+
+export interface RequirementRefusal<P>
+  extends GasRefusal, RequirementRefusalDetail<P> {
+  reason: RefusalReason
+}
+
+export interface RequirementWriteSaved {
+  kind: 'saved'
+  requirementId: string
+  splitRequirementId?: string
+  remainingRequirementId?: string
+}
+
+export type RequirementWriteOutcome<P> =
+  | RequirementWriteSaved
+  | { kind: 'unchanged' }
+  | { kind: 'locked' }
+  | {
+      kind: 'unavailable'
+      reason: RefusalReason
+      template?: NotAddableTemplate | null
+    }
+  | { kind: 'refused'; refusal: RequirementRefusal<P> }
+  | { kind: 'roles-unavailable' }
+
+/** The operator can put these right on the form; any other refusal means the change no longer applies. */
+const isAnswerable = (refusal: RequirementRefusal<unknown>) =>
+  refusal.fieldErrors.length > 0 || isRevisionConflict(refusal)
+
+const toUnavailable = <P>(refusal: GasRefusal): RequirementWriteOutcome<P> => ({
+  kind: 'unavailable',
+  reason: toRefusalReason(refusal),
+  ...(isNotAddable(refusal) && {
+    template: readNotAddableTemplate(refusal.body)
+  })
+})
+
+const toPageOutcome = <P extends RequirementDetail | AddTemplatePage>(
+  error: unknown,
+  refusal: GasRefusal | undefined
+): RequirementWriteOutcome<P> => {
+  const detail = refusal && readRequirementRefusal<P>(refusal.body)
+  const answerable = detail && {
+    ...refusal,
+    ...detail,
+    reason: toRefusalReason(refusal)
+  }
+
+  if (answerable && isAnswerable(answerable)) {
+    return { kind: 'refused', refusal: answerable }
+  }
+
+  if (refusal && (detail || refusal.statusCode === conflict)) {
+    return toUnavailable(refusal)
+  }
+
+  throw error
+}
+
+const toRequirementWriteOutcome = <
+  P extends RequirementDetail | AddTemplatePage
+>(
+  error: unknown
+): RequirementWriteOutcome<P> => {
+  if (isCaseworkingRolesUnavailable(error)) {
+    return { kind: 'roles-unavailable' }
+  }
+
+  refuseRequirementsAccessDenied(error)
+
+  const refusal = toGasRefusal(error)
+
+  return refusal && isAgreementNotEditable(refusal)
+    ? { kind: 'locked' }
+    : toPageOutcome<P>(error, refusal)
+}
+
+export const requirementSaved = ({
+  requirementId
+}: RequirementWritten): RequirementWriteSaved => ({
+  kind: 'saved',
+  requirementId
+})
+
+export const toRequirementDetailOutcome = (
+  error: unknown
+): RequirementWriteOutcome<RequirementDetail> =>
+  toRequirementWriteOutcome<RequirementDetail>(error)
+
+export const toAddTemplatePageOutcome = (
+  error: unknown
+): RequirementWriteOutcome<AddTemplatePage> =>
+  toRequirementWriteOutcome<AddTemplatePage>(error)

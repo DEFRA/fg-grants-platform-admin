@@ -126,7 +126,9 @@ declare module 'govuk-frontend' {
     scope?: unknown
   ): unknown[]
 
+  export class Accordion {}
   export class Button {}
+  export class CharacterCount {}
   export class Checkboxes {}
   export class ErrorSummary {}
   export class Radios {}

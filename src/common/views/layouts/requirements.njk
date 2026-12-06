@@ -1,0 +1,41 @@
+{% extends 'layouts/page.njk' %}
+
+{% from "application-header/macro.njk" import appApplicationHeader %}
+{% from "govuk/components/back-link/macro.njk" import govukBackLink %}
+{% from "govuk/components/error-summary/macro.njk" import govukErrorSummary %}
+{% from "govuk/components/service-navigation/macro.njk" import govukServiceNavigation %}
+
+{# Every agreement requirements page: the application header and tabs, a
+   Back link where the page has one, and the error summary above the page's
+   own content in `requirementsContent`. #}
+{% block content %}
+  {{ appApplicationHeader({ title: header.title, summary: header.summary, titleElement: "p" }) }}
+
+  <div class="govuk-grid-row">
+    <div class="govuk-grid-column-full">
+      {{ govukServiceNavigation({
+        navigation: tabs,
+        navigationLabel: "Application sections",
+        classes: "app-section-navigation"
+      }) }}
+
+      {% if backHref %}
+        {{ govukBackLink({ text: "Back", href: backHref, attributes: { "data-testid": "requirements-back" } }) }}
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="govuk-grid-row">
+    <div class="govuk-grid-column-{{ columnWidth or 'two-thirds' }}">
+      {% if errorSummary | length %}
+        {{ govukErrorSummary({
+          titleText: "There is a problem",
+          errorList: errorSummary,
+          attributes: { "data-testid": "requirement-error-summary" }
+        }) }}
+      {% endif %}
+
+      {% block requirementsContent %}{% endblock %}
+    </div>
+  </div>
+{% endblock %}

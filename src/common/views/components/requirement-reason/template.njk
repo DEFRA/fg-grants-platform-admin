@@ -1,0 +1,12 @@
+{% from "govuk/components/character-count/macro.njk" import govukCharacterCount %}
+
+{{ govukCharacterCount({
+  id: "note",
+  name: "note",
+  value: params.value,
+  maxlength: 500,
+  label: { text: params.label, classes: "govuk-label--s" },
+  hint: { text: params.hint } if params.hint else none,
+  errorMessage: { text: params.error } if params.error else none,
+  attributes: { "data-testid": "requirement-note" }
+}) }}

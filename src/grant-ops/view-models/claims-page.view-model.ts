@@ -1,6 +1,5 @@
 import type {
   Banner,
-  BannerField,
   ClaimableEntitlement,
   Claims,
   ClaimsAccess,
@@ -8,22 +7,20 @@ import type {
   EntitlementTemplateField,
   SubmittedClaim
 } from '../use-cases/get-claims.use-case.ts'
+import { toHeader } from './application-header.view-model.ts'
+import type { Header } from './application-header.view-model.ts'
+import {
+  toApplicationHref,
+  toApplicationTabHref,
+  toApplicationTabs
+} from './application-tabs.view-model.ts'
+import type { Tab } from './application-tabs.view-model.ts'
 
 // Unit codes a grant definition may carry on a decimal field. Anything not
 // named here is shown as the definition spells it, which is more use to a case
 // officer than an empty column.
 const unitLabels: Record<string, string> = {
   HA: 'Hectares'
-}
-
-export interface HeaderField {
-  label?: string
-  text: string
-}
-
-export interface Header {
-  title: string
-  summary: HeaderField[]
 }
 
 export interface EntitlementRow {
@@ -53,12 +50,6 @@ export interface ClaimedRow {
   requiresApproval: string
   approvalStatus: string
   paymentStatus: string
-}
-
-export interface Tab {
-  text: string
-  href: string
-  current: boolean
 }
 
 export interface ClaimsPage {
@@ -213,39 +204,8 @@ const toClaimedRow = (claim: SubmittedClaim): ClaimedRow => ({
   paymentStatus: claim.paymentScheduled ? 'Payment scheduled' : ''
 })
 
-const toBase = (code: string, clientRef: string): string =>
-  `/grant-ops/grants/${encodeURIComponent(code)}/applications/${encodeURIComponent(clientRef)}`
-
 export const toClaimsHref = (code: string, clientRef: string): string =>
-  `${toBase(code, clientRef)}/claims`
-
-const toTabs = (claimsHref: string): Tab[] => {
-  // The application data and payments pages arrive with later tickets, so
-  // those tabs have nowhere to go yet.
-  return [
-    { text: 'Application data', href: '#', current: false },
-    { text: 'Claims', href: claimsHref, current: true },
-    { text: 'Payments', href: '#', current: false }
-  ]
-}
-
-/**
- * The header, as configured. Which fields appear, their labels and their order
- * are the grant definition's to decide, so nothing here names one - a grant
- * that adds a field to its banner shows it without a change to this app.
- */
-const toHeaderField = (field: BannerField): HeaderField => ({
-  label: field.label,
-  text: String(field.text)
-})
-
-const toTitle = (title: BannerField | undefined) =>
-  title ? String(title.text) : ''
-
-const toHeader = (banner: Banner): Header => ({
-  title: toTitle(banner.title),
-  summary: Object.values(banner.summary ?? {}).map(toHeaderField)
-})
+  toApplicationTabHref(code, clientRef, 'claims')
 
 export const toClaimsPage = (
   code: string,
@@ -255,19 +215,19 @@ export const toClaimsPage = (
     availableEntitlements,
     claimableEntitlements,
     claims = [],
-    access
+    access,
+    availableTabs
   }: Omit<Claims, 'claims'> & {
     banner: Banner
     claims?: SubmittedClaim[]
   }
 ): ClaimsPage => {
-  const base = toBase(code, clientRef)
-  const claimsHref = toClaimsHref(code, clientRef)
+  const base = toApplicationHref(code, clientRef)
 
   return {
-    claimsHref,
+    claimsHref: toClaimsHref(code, clientRef),
     header: toHeader(banner),
-    tabs: toTabs(claimsHref),
+    tabs: toApplicationTabs(code, clientRef, availableTabs, 'claims'),
     entitlements: availableEntitlements.map((template) =>
       toEntitlementRow(base, template, access)
     ),

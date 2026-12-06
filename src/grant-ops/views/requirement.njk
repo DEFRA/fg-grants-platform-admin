@@ -1,0 +1,86 @@
+{% extends 'layouts/requirements.njk' %}
+
+{% from "requirement-fields/macro.njk" import appRequirementFields %}
+{% from "requirement-history/macro.njk" import appRequirementHistory %}
+{% from "requirement-reason/macro.njk" import appRequirementReason %}
+{% from "requirement-submit/macro.njk" import appRequirementSubmit %}
+{% from "requirement-wording/macro.njk" import appRequirementWording %}
+{% from "govuk/components/button/macro.njk" import govukButton %}
+{% from "govuk/components/summary-list/macro.njk" import govukSummaryList %}
+
+{% block requirementsContent %}
+  <span class="govuk-caption-l" data-testid="requirement-caption">{{ caption }}</span>
+  <h1 class="govuk-heading-l" data-testid="requirement-heading">{{ heading }}</h1>
+
+  {% set statusHtml %}
+    {% if status.incomplete %}<strong class="govuk-tag">{{ status.text }}</strong>{% else %}{{ status.text }}{% endif %}
+  {% endset %}
+  {% set rows = [
+    { key: { text: "Applies to" }, value: { text: appliesTo } },
+    { key: { text: "Status" }, value: { html: statusHtml } }
+  ] %}
+  {% if status.missing | length %}
+    {% set missingHtml %}
+      <ul class="govuk-list govuk-!-margin-bottom-0">
+        {% for missing in status.missing %}
+          <li>{% if missing.href %}<a class="govuk-link" href="{{ missing.href }}">{{ missing.label }}</a>{% else %}{{ missing.label }}{% endif %}</li>
+        {% endfor %}
+      </ul>
+    {% endset %}
+    {% set rows = (rows.push({ key: { text: status.missingKey }, value: { html: missingHtml } }), rows) %}
+  {% endif %}
+  {% if removed %}
+    {% set rows = (rows.push({ key: { text: "Removed" }, value: { text: removed } }), rows) %}
+  {% endif %}
+  {{ govukSummaryList({ rows: rows, attributes: { "data-testid": "requirement-summary" } }) }}
+
+  {% if form %}
+    <form method="post" novalidate data-testid="requirement-form">
+      <input type="hidden" name="revision" value="{{ form.revision }}">
+
+      {% if form.conflict %}
+        <h2 class="govuk-heading-m" id="compare">Wording</h2>
+        {{ govukSummaryList({ rows: form.conflict, attributes: { "data-testid": "requirement-compare" } }) }}
+        <h2 class="govuk-heading-m">Your values</h2>
+      {% else %}
+        {{ appRequirementWording({ heading: "Wording", id: "wording", text: form.wording, preview: form.preview }) }}
+        <h2 class="govuk-heading-m">Values</h2>
+      {% endif %}
+
+      {{ appRequirementFields({ fields: form.fields }) }}
+      {{ appRequirementSubmit({ form: form }) }}
+    </form>
+  {% else %}
+    {{ appRequirementWording({ heading: "Wording", id: "wording", text: wording }) }}
+    {% if fixed %}
+      <p class="govuk-body" data-testid="requirement-fixed">This wording is fixed and cannot be changed.</p>
+    {% endif %}
+    {% if restore %}
+      <form method="post" action="{{ restore.action }}" novalidate>
+        <input type="hidden" name="revision" value="{{ restore.revision }}">
+        {% if restore.note %}
+          {{ appRequirementReason(restore.note) }}
+        {% endif %}
+        {{ govukButton({ text: "Restore requirement", preventDoubleClick: true, attributes: { "data-testid": "requirement-restore" } }) }}
+      </form>
+    {% endif %}
+    {% if addedAgain %}
+      <div data-testid="requirement-added-again">
+        <p class="govuk-body">{{ addedAgain.text }}</p>
+        <p class="govuk-body"><a class="govuk-link" href="{{ addedAgain.href }}">View the new requirement</a></p>
+      </div>
+    {% endif %}
+  {% endif %}
+
+  {% if splitHref or removeHref %}
+    <div data-testid="requirement-other-changes">
+      {% if splitHref %}<p class="govuk-body"><a class="govuk-link" href="{{ splitHref }}">Split this requirement</a></p>{% endif %}
+      {% if removeHref %}<p class="govuk-body"><a class="govuk-link" href="{{ removeHref }}">Remove this requirement</a></p>{% endif %}
+    </div>
+  {% endif %}
+
+  {% if history %}
+    <hr class="govuk-section-break govuk-section-break--l govuk-section-break--visible">
+    {{ appRequirementHistory(history) }}
+  {% endif %}
+{% endblock %}
