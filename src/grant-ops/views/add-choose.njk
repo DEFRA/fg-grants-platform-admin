@@ -1,0 +1,32 @@
+{% extends 'layouts/requirements.njk' %}
+
+{% from "govuk/components/button/macro.njk" import govukButton %}
+{% from "govuk/components/radios/macro.njk" import govukRadios %}
+
+{% block requirementsContent %}
+  <form method="post" novalidate data-testid="requirement-form">
+    {% set items = [] %}
+    {% for template in templates %}
+      {% set items = (items.push({ value: template.value, text: template.text, hint: template.hint }), items) %}
+    {% endfor %}
+    {{ govukRadios({
+      idPrefix: "templateCode",
+      name: "templateCode",
+      items: items,
+      fieldset: {
+        legend: {
+          html: '<span class="govuk-caption-l">Agreement requirements</span>' + heading,
+          isPageHeading: true,
+          classes: "govuk-fieldset__legend--l"
+        }
+      },
+      errorMessage: { text: error } if error else none,
+      attributes: { "data-testid": "requirement-templates" }
+    }) }}
+
+    <div class="govuk-button-group">
+      {{ govukButton({ text: "Continue", preventDoubleClick: true, attributes: { "data-testid": "requirement-submit" } }) }}
+      <a class="govuk-link" href="{{ cancelHref }}" data-testid="requirement-cancel">Cancel</a>
+    </div>
+  </form>
+{% endblock %}

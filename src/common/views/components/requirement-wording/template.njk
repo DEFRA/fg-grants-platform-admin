@@ -1,0 +1,12 @@
+{# A heading and the wording under it, as the page loaded it. With a preview the
+   script redraws it from the form's values as they change, and a screen reader
+   hears the change. #}
+<h2 class="govuk-heading-m" id="{{ params.id }}">{{ params.heading }}</h2>
+{% if params.preview %}
+  <div class="govuk-inset-text app-requirement-text"
+       data-testid="requirement-preview"
+       data-requirement-preview="{{ params.preview.template }}"
+       aria-live="polite">{{ params.text }}</div>
+{% else %}
+  <div class="govuk-inset-text app-requirement-text" data-testid="requirement-wording">{{ params.text }}</div>
+{% endif %}

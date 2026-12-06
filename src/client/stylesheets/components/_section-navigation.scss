@@ -1,3 +1,12 @@
+@use 'govuk-frontend' as *;
+
+// What follows the tab bar is spaced as the top of the main wrapper would
+// space it; a Back link brings its own spacing.
 .app-section-navigation {
+  margin-bottom: govuk-spacing(4);
   background-color: transparent;
+
+  &:has(+ .govuk-back-link) {
+    margin-bottom: 0;
+  }
 }

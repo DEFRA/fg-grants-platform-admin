@@ -1,4 +1,4 @@
-@use "govuk-frontend" as *;
+@use 'govuk-frontend' as *;
 
 .app-application-banner {
   width: 100vw;
@@ -7,7 +7,7 @@
   right: 50%;
   margin-top: govuk-spacing(-4);
   margin-right: -50vw;
-  margin-bottom: govuk-spacing(6);
+  margin-bottom: govuk-spacing(4);
   margin-left: -50vw;
   padding-top: govuk-spacing(3);
   padding-bottom: govuk-spacing(4);
@@ -32,7 +32,7 @@
   font-weight: bold;
 
   &::after {
-    content: ":";
+    content: ':';
   }
 }
 

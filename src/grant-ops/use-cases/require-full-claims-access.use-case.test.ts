@@ -11,6 +11,7 @@ const givenAccess = (access: ClaimsAccess) =>
     availableEntitlements: [],
     claimableEntitlements: [],
     claims: [],
+    availableTabs: ['claims'],
     access
   })
 

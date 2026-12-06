@@ -1,0 +1,35 @@
+{% extends 'layouts/requirements.njk' %}
+
+{% from "requirement-fields/macro.njk" import appRequirementFields %}
+{% from "requirement-submit/macro.njk" import appRequirementSubmit %}
+{% from "requirement-wording/macro.njk" import appRequirementWording %}
+{% from "govuk/components/checkboxes/macro.njk" import govukCheckboxes %}
+{% from "govuk/components/summary-list/macro.njk" import govukSummaryList %}
+
+{% block requirementsContent %}
+  <span class="govuk-caption-l">{{ caption }}</span>
+  <h1 class="govuk-heading-l" data-testid="requirement-heading">{{ heading }}</h1>
+
+  {{ govukSummaryList({ rows: [{ key: { text: "Applies to" }, value: { text: appliesTo } }] }) }}
+
+  {{ appRequirementWording({ heading: "Wording now", id: "wording-now", text: wordingNow }) }}
+
+  <form method="post" novalidate data-testid="requirement-form">
+    <input type="hidden" name="revision" value="{{ form.revision }}">
+
+    {{ govukCheckboxes({
+      idPrefix: subjects.idPrefix,
+      name: subjects.name,
+      items: subjects.items,
+      fieldset: { legend: { text: subjects.legend, classes: "govuk-fieldset__legend--m" } },
+      errorMessage: { text: subjects.error } if subjects.error else none,
+      attributes: { "data-testid": "requirement-subjects" }
+    }) }}
+
+    {{ appRequirementFields({ fields: form.fields, legendClasses: "govuk-fieldset__legend--m" }) }}
+
+    {{ appRequirementWording({ heading: previewHeading, id: "wording", text: form.wording, preview: form.preview }) }}
+
+    {{ appRequirementSubmit({ form: form }) }}
+  </form>
+{% endblock %}

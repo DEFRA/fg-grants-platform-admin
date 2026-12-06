@@ -71,6 +71,7 @@ export interface Claims {
   claimableEntitlements: ClaimableEntitlement[]
   claims: SubmittedClaim[]
   access: ClaimsAccess
+  availableTabs: string[]
 }
 
 export interface ClaimableEntitlement {

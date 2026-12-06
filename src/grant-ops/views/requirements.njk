@@ -1,0 +1,118 @@
+{% extends 'layouts/requirements.njk' %}
+
+{% from "govuk/components/button/macro.njk" import govukButton %}
+{% from "govuk/components/inset-text/macro.njk" import govukInsetText %}
+{% from "govuk/components/notification-banner/macro.njk" import govukNotificationBanner %}
+{% from "govuk/components/summary-list/macro.njk" import govukSummaryList %}
+{% from "govuk/components/task-list/macro.njk" import govukTaskList %}
+
+{% set columnWidth = "full" %}
+
+{% macro viewChoices(label, choices) %}
+  <p class="govuk-body govuk-!-margin-bottom-2">
+    <span class="govuk-!-font-weight-bold govuk-!-margin-right-4">{{ label }}</span>
+    {% for choice in choices %}
+      {% if choice.current %}
+        <strong class="govuk-!-margin-right-4" aria-current="page">{{ choice.text }}</strong>
+      {% elif choice.href %}
+        <a class="govuk-link govuk-!-margin-right-4" href="{{ choice.href }}">{{ choice.text }}</a>
+      {% else %}
+        <span class="govuk-!-margin-right-4">{{ choice.text }}</span>
+      {% endif %}
+    {% endfor %}
+  </p>
+{% endmacro %}
+
+{% block requirementsContent %}
+  {% if banner %}
+    {% set bannerHtml %}
+      <h3 class="govuk-notification-banner__heading">{{ banner.heading }}</h3>
+      <p class="govuk-body">{{ banner.body }}</p>
+      {% if banner.link %}
+        <p class="govuk-body"><a class="govuk-notification-banner__link" href="{{ banner.link.href }}">{{ banner.link.text }}</a></p>
+      {% endif %}
+    {% endset %}
+    {{ govukNotificationBanner({
+      type: "success" if banner.type == "success" else none,
+      role: "alert",
+      html: bannerHtml,
+      attributes: { "data-testid": "requirement-banner" }
+    }) }}
+  {% endif %}
+
+  <h1 class="govuk-heading-l" data-testid="requirements-heading">{{ heading }}</h1>
+
+  {% if agreement %}
+    {{ govukSummaryList({
+      classes: "govuk-summary-list--no-border",
+      rows: [
+        { key: { text: "Agreement" }, value: { text: agreement.number } },
+        { key: { text: "Status" }, value: { text: agreement.status } }
+      ],
+      attributes: { "data-testid": "requirements-agreement" }
+    }) }}
+
+    {% if viewOnly %}
+      {{ govukInsetText({
+        text: "You can view these requirements but you cannot change them.",
+        attributes: { "data-testid": "requirements-view-only" }
+      }) }}
+    {% endif %}
+
+    {% if locked %}
+      {% set lockedHtml %}
+        <p class="govuk-notification-banner__heading">{{ locked }}</p>
+      {% endset %}
+      {{ govukNotificationBanner({ html: lockedHtml, attributes: { "data-testid": "requirements-locked" } }) }}
+    {% endif %}
+
+    {% if gate %}
+      {% set gateHtml %}
+        <p class="govuk-notification-banner__heading">{{ gate.heading }}</p>
+        <ul class="govuk-list govuk-list--spaced">
+          {% for item in gate.items %}
+            <li><a class="govuk-notification-banner__link" href="{{ item.href }}">{{ item.text }}</a>{{ item.detail }}</li>
+          {% endfor %}
+        </ul>
+        {% if gate.seeAll %}
+          <p class="govuk-body"><a class="govuk-notification-banner__link" href="{{ gate.seeAll.href }}">{{ gate.seeAll.text }}</a></p>
+        {% endif %}
+      {% endset %}
+      {{ govukNotificationBanner({ html: gateHtml, attributes: { "data-testid": "requirements-gate" } }) }}
+    {% endif %}
+
+    {% if addHref %}
+      {{ govukButton({
+        text: "Add a requirement",
+        href: addHref,
+        classes: "govuk-button--secondary",
+        attributes: { "data-testid": "requirements-add" }
+      }) }}
+    {% endif %}
+
+    <nav aria-label="Views of the requirements" class="govuk-!-margin-bottom-6" data-testid="requirements-views">
+      {{ viewChoices("Group by", groupBy) }}
+      {{ viewChoices("Show", show) }}
+    </nav>
+
+    {% for group in groups %}
+      <h2 class="govuk-heading-m">{{ group.heading }}</h2>
+      {{ govukTaskList({
+        idPrefix: "requirements-" + loop.index,
+        items: group.items,
+        attributes: { "data-testid": "requirements-group" }
+      }) }}
+    {% endfor %}
+
+    {% if empty %}
+      <p class="govuk-body" data-testid="requirements-empty">{{ empty }}</p>
+    {% endif %}
+
+    {% if changes %}
+      <p class="govuk-body"><a class="govuk-link" href="{{ changes.href }}" data-testid="requirements-changes">{{ changes.text }}</a></p>
+    {% endif %}
+  {% else %}
+    <p class="govuk-body" data-testid="requirements-no-agreement">There is no draft agreement for this application yet.</p>
+    <p class="govuk-body">Requirements will appear here when the draft agreement is created.</p>
+  {% endif %}
+{% endblock %}

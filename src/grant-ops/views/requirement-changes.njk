@@ -1,0 +1,31 @@
+{% extends 'layouts/requirements.njk' %}
+
+{% from "govuk/components/pagination/macro.njk" import govukPagination %}
+{% from "govuk/components/summary-list/macro.njk" import govukSummaryList %}
+
+{% set columnWidth = "full" %}
+
+{% block requirementsContent %}
+  <span class="govuk-caption-l">Agreement requirements</span>
+  <h1 class="govuk-heading-l" data-testid="requirement-heading">{{ heading }}</h1>
+
+  {% if count %}
+    <p class="govuk-body" data-testid="requirement-changes-count">{{ count }}</p>
+    {% for card in cards %}
+      {{ govukSummaryList({
+        card: { title: card.title, actions: card.actions },
+        rows: card.rows,
+        attributes: { "data-testid": "requirement-change" }
+      }) }}
+    {% endfor %}
+    {% if pagination %}
+      {{ govukPagination({
+        previous: pagination.previous,
+        next: pagination.next,
+        items: pagination.items
+      }) }}
+    {% endif %}
+  {% else %}
+    <p class="govuk-body" data-testid="requirement-changes-none">No changes since the agreement was drafted.</p>
+  {% endif %}
+{% endblock %}

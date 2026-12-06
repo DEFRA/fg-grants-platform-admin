@@ -1,10 +1,12 @@
 {# Renders whatever the grant configured, in the order it configured it. The
    component names no field, so a grant adding one to its banner shows it
-   without a change here. #}
+   without a change here. A page with its own h1 names the application in a
+   paragraph instead. #}
 <div class="app-application-banner" data-testid="application-header">
   <div class="govuk-width-container">
-    <h1 class="govuk-heading-m govuk-!-margin-bottom-2"
-        data-testid="application-header-title">{{ params.title }}</h1>
+    {% set titleElement = params.titleElement or "h1" %}
+    <{{ titleElement }} class="govuk-heading-m govuk-!-margin-bottom-2"
+        data-testid="application-header-title">{{ params.title }}</{{ titleElement }}>
 
     {% if params.summary | length %}
       <dl class="app-application-banner__summary" data-testid="application-header-summary">
