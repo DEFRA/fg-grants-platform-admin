@@ -22,7 +22,7 @@ const page = {
   positions: 'after-1',
   end: false,
   found: 1,
-  source: { name: 'cases', noun: 'case' }
+  source: { name: 'cw.cases', noun: 'case' }
 }
 
 const client = new Client(Engine)
@@ -58,24 +58,28 @@ describe('the held runs', () => {
   test('keep each run, window, Recent query and index under its owner', async () => {
     const other = { ...owner, user: 'user-2' }
 
-    await saveHeldRun(owner, { id: 'run-1', q: 'db.cases.find()', heldAt: 1 })
+    await saveHeldRun(owner, {
+      id: 'run-1',
+      q: 'db.cw.cases.find()',
+      heldAt: 1
+    })
     await saveHeldPage(owner, 'run-1', 1, page)
-    await saveRecentQuery(owner, { id: 'r-1', q: 'db.cases.find()' })
+    await saveRecentQuery(owner, { id: 'r-1', q: 'db.cw.cases.find()' })
     await saveRunIndex(owner, {
       runs: ['run-1'],
-      recent: [{ id: 'r-1', q: 'db.cases.find()' }]
+      recent: [{ id: 'r-1', q: 'db.cw.cases.find()' }]
     })
 
     expect(await findHeldRun(owner, 'run-1')).toEqual({
       id: 'run-1',
-      q: 'db.cases.find()',
+      q: 'db.cw.cases.find()',
       heldAt: 1
     })
     expect(await findHeldPage(owner, 'run-1', 1)).toEqual(page)
     expect(await findHeldPage(owner, 'run-1', 2)).toBeNull()
     expect(await findRecentQuery(owner, 'r-1')).toEqual({
       id: 'r-1',
-      q: 'db.cases.find()'
+      q: 'db.cw.cases.find()'
     })
     expect((await findRunIndex(owner)).runs).toEqual(['run-1'])
     expect(await findHeldRun(other, 'run-1')).toBeNull()
@@ -84,7 +88,7 @@ describe('the held runs', () => {
   })
 
   test('drop a run, and the limit learnt for it', async () => {
-    const run = { id: 'run-2', q: 'db.cases.find()', heldAt: Date.now() }
+    const run = { id: 'run-2', q: 'db.cw.cases.find()', heldAt: Date.now() }
 
     await saveHeldRun(owner, run)
     await saveRestorable(owner, run, 3)
@@ -98,7 +102,7 @@ describe('the held runs', () => {
   })
 
   test('read a run with the limit learnt for it, kept apart from the run', async () => {
-    const run = { id: 'run-3', q: 'db.cases.find()', heldAt: Date.now() }
+    const run = { id: 'run-3', q: 'db.cw.cases.find()', heldAt: Date.now() }
 
     await saveHeldRun(owner, run)
     await saveRestorable(owner, run, 3)
@@ -107,7 +111,7 @@ describe('the held runs', () => {
   })
 
   test('never read a limit without its run', async () => {
-    const run = { id: 'run-4', q: 'db.cases.find()', heldAt: Date.now() }
+    const run = { id: 'run-4', q: 'db.cw.cases.find()', heldAt: Date.now() }
 
     await saveRestorable(owner, run, 3)
 
@@ -117,7 +121,7 @@ describe('the held runs', () => {
   test('keep no limit for a run past its time', async () => {
     const run = {
       id: 'run-5',
-      q: 'db.cases.find()',
+      q: 'db.cw.cases.find()',
       heldAt: Date.now() - 30 * 60 * 1000
     }
 

@@ -6,7 +6,7 @@ describe('toEditorVocabulary', () => {
       toEditorVocabulary({
         sources: [
           {
-            name: 'applications',
+            name: 'gas.applications',
             label: 'Applications',
             time: 'createdAt',
             paths: [

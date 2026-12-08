@@ -9,7 +9,7 @@ const row = {
 }
 
 const applications = (overrides: Partial<ExploreAnswer>): ExploreAnswer => ({
-  source: { name: 'applications', noun: 'application' },
+  source: { name: 'gas.applications', noun: 'application' },
   mode: 'rows',
   read: 'exact',
   columns: [
@@ -35,7 +35,7 @@ const rows = (n: number) => Array.from({ length: n }, () => row)
 
 const countOf = (answer: ExploreAnswer): string | null | undefined => {
   const page: ExplorePageData = {
-    q: 'db.applications.find().limit(10000)',
+    q: 'db.gas.applications.find().limit(10000)',
     run: { id: 'run-1', page: 1 },
     result: { outcome: 'read', answer },
     previous: null,
@@ -88,7 +88,7 @@ describe('toExplorePage’s count', () => {
 describe('toExplorePage’s footer after a restore GAS stopped', () => {
   const footerOf = (stopped: { statusCode: number; code: string }) =>
     toExplorePage({
-      q: 'db.applications.find()',
+      q: 'db.gas.applications.find()',
       run: { id: 'run-1', page: 2, through: 3, windowRows: [1, 1], stopped },
       result: {
         outcome: 'read',
@@ -120,8 +120,8 @@ describe('toExplorePage’s footer after a restore GAS stopped', () => {
 describe('toExplorePage’s addresses past what a restore draws', () => {
   const pageOf = (page: number) =>
     toExplorePage({
-      q: 'db.applications.find()',
-      run: { id: 'run-1', page, restorable: 2 },
+      q: 'db.gas.applications.find()',
+      run: { id: 'run-1', page, restorable: 2, view: 'table' },
       result: {
         outcome: 'read',
         answer: applications({
@@ -144,10 +144,10 @@ describe('toExplorePage’s addresses past what a restore draws', () => {
     const results = pageOf(3)
 
     expect(results?.rows[0].restoreHref).toBe(
-      '/dev-ops/explore?run=run-1&page=3'
+      '/dev-ops/explore?run=run-1&page=3&view=table'
     )
     expect(results?.footer).toMatchObject({
-      restoreHref: '/dev-ops/explore?run=run-1&page=3'
+      restoreHref: '/dev-ops/explore?run=run-1&page=3&view=table'
     })
   })
 

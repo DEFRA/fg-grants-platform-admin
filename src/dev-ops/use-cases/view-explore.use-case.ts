@@ -6,6 +6,7 @@ import {
   expired,
   readPage,
   toDocumentsAsked,
+  defaultView,
   toEditor,
   toPage
 } from './explore-page.ts'
@@ -163,7 +164,7 @@ export const viewExploreUseCase = async ({
   owner,
   run,
   page,
-  view = 'table'
+  view = defaultView
 }: ExploreAsker & {
   run: string | null
   page: number
@@ -257,7 +258,7 @@ export const restoreExploreUseCase = async ({
   owner,
   run,
   through,
-  view = 'table'
+  view = defaultView
 }: ExploreAsker & {
   run: string
   through: number

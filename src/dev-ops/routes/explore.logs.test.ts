@@ -51,7 +51,7 @@ const sentinel = 'Zq7Sentinel9Xv'
 /** An `_id` nobody would hold, as hex. */
 const idSentinel = 'f00dfacecafe5e9b1c3d5f70'
 
-const query = `db.applications.find({ _id: ObjectId('${idSentinel}'), 'phases.answers.applicant.business.name': '${sentinel}' })`
+const query = `db.gas.applications.find({ _id: ObjectId('${idSentinel}'), 'phases.answers.applicant.business.name': '${sentinel}' })`
 
 const responseError = (statusCode: number, body: object) =>
   new Boom.Boom(`Response Error: ${statusCode}`, {
@@ -62,7 +62,7 @@ const responseError = (statusCode: number, body: object) =>
 const answer = (
   overrides: Partial<ExploreAnswer & WithVocabulary> = {}
 ): ExploreAnswer & WithVocabulary => ({
-  source: { name: 'applications', noun: 'application' },
+  source: { name: 'gas.applications', noun: 'application' },
   mode: 'rows',
   read: 'windowed',
   columns: [
@@ -298,11 +298,7 @@ describe('a document’s values', () => {
     )
     const run = await inject('POST', '/dev-ops/explore', '', { q: query })
     const id = new URL(run.location, 'http://x').searchParams.get('run') ?? ''
-    const shown = await inject(
-      'GET',
-      `${run.location}&view=documents`,
-      run.cookie
-    )
+    const shown = await inject('GET', run.location, run.cookie)
     const shownIt = await inject('POST', '/dev-ops/explore', shown.cookie, {
       run: id,
       show: documentRow.id,
@@ -335,8 +331,7 @@ describe('a document’s values', () => {
     )
     await inject('POST', '/dev-ops/explore', shownIt.cookie, {
       run: id,
-      page: '2',
-      view: 'documents'
+      page: '2'
     })
 
     for (const broken of [false, true]) {
@@ -356,9 +351,7 @@ describe('a document’s values', () => {
         (line) => line.includes(sentinel) || line.includes(idSentinel)
       )
     ).toEqual([])
-    expect(shownIt.location).toMatch(
-      /^\/dev-ops\/explore\?run=[\w-]+&view=documents$/
-    )
+    expect(shownIt.location).toMatch(/^\/dev-ops\/explore\?run=[\w-]+$/)
   })
 })
 
@@ -377,7 +370,7 @@ describe('a Documents page GAS answered with rows it can’t have sent', () => {
     )
     const run = await inject('POST', '/dev-ops/explore', '', { q: query })
     const before = lines.length
-    await inject('GET', `${run.location}&view=documents`, run.cookie)
+    await inject('GET', run.location, run.cookie)
     const logged = lines.slice(before).map((line) => JSON.parse(line))
 
     expect(

@@ -19,7 +19,7 @@ const run = '0b6f3e2a-5c1d-4e8f-9a7b-2c3d4e5f6a7b'
 const appId = base64Of({ _id: new ObjectId(oid) })
 
 const answer = (overrides: Partial<ExploreAnswer> = {}): ExploreAnswer => ({
-  source: { name: 'applications', noun: 'application' },
+  source: { name: 'gas.applications', noun: 'application' },
   mode: 'rows',
   read: 'exact',
   columns: [],

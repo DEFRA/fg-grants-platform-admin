@@ -3,7 +3,7 @@ import type { BucketEntry } from '../repositories/buckets.repository.ts'
 import { queueFact } from './list-bucket.use-case.ts'
 
 /** Shown in the editor, not run, when the page opens on nothing else. */
-export const defaultQuery = 'db.applications.find()'
+export const defaultQuery = 'db.gas.applications.find()'
 
 /** The longest query GAS takes. */
 export const queryMax = 4000
@@ -96,67 +96,72 @@ export const toExamples = (now: Date): Example[] => {
     {
       slug: 'applications',
       label: 'Applications',
-      q: 'db.applications.find()'
+      q: 'db.gas.applications.find()'
     },
     {
       slug: 'grasslands-last-30-days',
       label: `Grassland applications, last ${grasslandsDays} days`,
-      q: `db.applications.find(\n  { code: 'grasslands', createdAt: { $gte: ${toDaysAgo(now, grasslandsDays)} } },\n  { clientRef: 1, 'phases.answers.applicant.business.name': 1, parcels: '$phases.answers.parcels.parcelId' }\n)`
+      q: `db.gas.applications.find(\n  { code: 'grasslands', createdAt: { $gte: ${toDaysAgo(now, grasslandsDays)} } },\n  { clientRef: 1, 'phases.answers.applicant.business.name': 1, parcels: '$phases.answers.parcels.parcelId' }\n)`
     },
     {
       slug: 'business-any-version',
       label: 'A business, in any version',
-      q: "db.applications.find(\n  { 'phases.answers.applicant.business.name': /hilltop/i },\n  { clientRef: 1, code: 1, 'phases.answers.applicant.business.name': 1, currentStatus: 1 }\n)"
+      q: "db.gas.applications.find(\n  { 'phases.answers.applicant.business.name': /hilltop/i },\n  { clientRef: 1, code: 1, 'phases.answers.applicant.business.name': 1, currentStatus: 1 }\n)"
     },
     {
       slug: 'woodland-stored-paths',
       label: 'Woodland applications: _id, SBI and agreements',
-      q: "db.applications.find(\n  { code: 'woodland' },\n  { _id: 1, 'identifiers.sbi': 1, 'phases.answers.payments.agreement.quantity': 1, agreements: 1 }\n)"
+      q: "db.gas.applications.find(\n  { code: 'woodland' },\n  { _id: 1, 'identifiers.sbi': 1, 'phases.answers.payments.agreement.quantity': 1, agreements: 1 }\n)"
     },
     {
       slug: 'woodland-answers',
       label: 'Woodland applications, whole answers',
-      q: "db.applications.find(\n  { code: 'woodland' },\n  { clientRef: 1, 'phases.answers': 1 }\n)"
+      q: "db.gas.applications.find(\n  { code: 'woodland' },\n  { clientRef: 1, 'phases.answers': 1 }\n)"
     },
     {
       slug: 'frps-parcels',
       label: 'FRPS applications’ parcels, through lists',
-      q: "db.applications.find(\n  { code: 'frps-private-beta' },\n  { clientRef: 1, 'phases.answers.payments.parcel.parcelId': 1 }\n)"
+      q: "db.gas.applications.find(\n  { code: 'frps-private-beta' },\n  { clientRef: 1, 'phases.answers.payments.parcel.parcelId': 1 }\n)"
     },
     {
       slug: 'frps-cases-by-status',
       label: 'FRPS cases by status, today',
-      q: `db.cases.aggregate([\n  { $match: { workflowCode: 'frps-private-beta', createdAt: { $gte: ${today} } } },\n  { $group: { _id: '$currentStatus', cases: { $sum: 1 } } }\n])`
+      q: `db.cw.cases.aggregate([\n  { $match: { workflowCode: 'frps-private-beta', createdAt: { $gte: ${today} } } },\n  { $group: { _id: '$currentStatus', cases: { $sum: 1 } } }\n])`
     },
     {
       slug: 'woodland-stages',
       label: 'Woodland case stages, today',
-      q: `db.cases.distinct(\n  'currentStage',\n  { workflowCode: 'woodland', createdAt: { $gte: ${today} } }\n)`
+      q: `db.cw.cases.distinct(\n  'currentStage',\n  { workflowCode: 'woodland', createdAt: { $gte: ${today} } }\n)`
     },
     {
       slug: 'dead-letters-by-event',
-      label: `Dead letters by event, last ${deadLettersDays} days`,
-      q: `db.events.aggregate([\n  { $match: { status: 'DEAD_LETTER', publicationDate: { $gte: ${toDaysAgo(now, deadLettersDays)} } } },\n  { $group: { _id: '$eventType', events: { $sum: 1 }, latest: { $max: '$publicationDate' } } },\n  { $sort: { events: -1 } }\n])`
+      label: `Dead letters in GAS by event, last ${deadLettersDays} days`,
+      q: `db.gas.events.aggregate([\n  { $match: { status: 'DEAD_LETTER', publicationDate: { $gte: ${toDaysAgo(now, deadLettersDays)} } } },\n  { $group: { _id: '$eventType', events: { $sum: 1 }, latest: { $max: '$publicationDate' } } },\n  { $sort: { events: -1 } }\n])`
     },
     {
       slug: 'grants-not-stored',
       label: 'Grant versions not stored yet',
-      q: "db.grants.find(\n  { worstFetchStatus: { $ne: 'fetched' } },\n  { grantCode: 1, version: 1, status: 1, worstFetchStatus: 1 }\n)"
+      q: "db.gas.grants.find(\n  { worstFetchStatus: { $ne: 'fetched' } },\n  { grantCode: 1, version: 1, status: 1, worstFetchStatus: 1 }\n)"
     },
     {
-      slug: 'record-events',
-      label: 'A record’s events',
-      q: "db.events.find(\n  { refs: 'ref:<a reference>' },\n  { publicationDate: 1, service: 1, box: 1, eventType: 1, status: 1, 'lastError.message': 1 }\n)"
+      slug: 'record-events-gas',
+      label: 'A record’s events, in GAS',
+      q: "db.gas.events.find(\n  { refs: 'ref:<a reference>' },\n  { publicationDate: 1, box: 1, eventType: 1, status: 1, 'lastError.message': 1 }\n)"
+    },
+    {
+      slug: 'record-events-cw',
+      label: 'A record’s events, in Caseworking',
+      q: "db.cw.events.find(\n  { refs: 'ref:<a reference>' },\n  { publicationDate: 1, box: 1, eventType: 1, status: 1, 'lastError.message': 1 }\n)"
     },
     {
       slug: 'agreements-by-status',
       label: 'Agreements by status, with value',
-      q: "db.agreements.aggregate([\n  { $group: { _id: '$state', agreements: { $sum: 1 }, pence: { $sum: '$totalAmountPence' } } }\n])"
+      q: "db.gas.agreements.aggregate([\n  { $group: { _id: '$state', agreements: { $sum: 1 }, pence: { $sum: '$totalAmountPence' } } }\n])"
     },
     {
       slug: 'payments-by-year',
       label: 'Payments by marketing year, with amount',
-      q: "db.payments.aggregate([\n  { $group: { _id: '$marketingYear', payments: { $sum: 1 }, pence: { $sum: '$totalAmountPence' } } }\n])"
+      q: "db.gas.payments.aggregate([\n  { $group: { _id: '$marketingYear', payments: { $sum: 1 }, pence: { $sum: '$totalAmountPence' } } }\n])"
     }
   ]
 }
@@ -169,69 +174,58 @@ interface ListSource {
   /** The path its records are timed by. */
   time: string
   projection: string
-  /** Events name their service, and their box when one queue is picked. */
-  fixed: (bucket: BucketEntry, facts: ListLook['facts']) => string[]
+  /** Events name their box when one queue is picked. */
+  fixed: (facts: ListLook['facts']) => string[]
 }
 
 const queuesOf = (facts: ListLook['facts']): string[] =>
   [facts[queueFact] ?? []].flat().filter(Boolean)
 
-const serviceOf = (bucket: BucketEntry): string => {
-  const [, service] = bucket.path.split('/')
-
-  return `service: ${toQuoted(service.toUpperCase())}`
-}
-
-const serviceAndBox = (
-  bucket: BucketEntry,
-  facts: ListLook['facts']
-): string[] => {
+const boxOf = (facts: ListLook['facts']): string[] => {
   const queues = queuesOf(facts)
 
-  return [
-    serviceOf(bucket),
-    ...(queues.length === 1 ? [`box: ${toQuoted(queues[0])}`] : [])
-  ]
+  return queues.length === 1 ? [`box: ${toQuoted(queues[0])}`] : []
 }
 
-const events: ListSource = {
-  from: 'events',
+/** A service's events: each service's are a source of its own. */
+const eventsIn = (from: string): ListSource => ({
+  from,
   time: 'publicationDate',
   projection:
     "{ publicationDate: 1, eventType: 1, status: 1, 'event.id': 1, 'lastError.message': 1 }",
-  fixed: serviceAndBox
-}
+  fixed: boxOf
+})
 
 const listSources: Record<string, ListSource> = {
   'gas.applications': {
-    from: 'applications',
+    from: 'gas.applications',
     time: 'createdAt',
     projection: '{ clientRef: 1, code: 1, currentStatus: 1, createdAt: 1 }',
     fixed: () => []
   },
   'cw.cases': {
-    from: 'cases',
+    from: 'cw.cases',
     time: 'createdAt',
     projection:
       '{ caseRef: 1, workflowCode: 1, currentStatus: 1, createdAt: 1 }',
     fixed: () => []
   },
   'gas.grants': {
-    from: 'grants',
+    from: 'gas.grants',
     time: 'receivedAt',
     projection:
       '{ grantCode: 1, version: 1, status: 1, worstFetchStatus: 1, receivedAt: 1 }',
     fixed: () => []
   },
   'cw.workflows': {
-    from: 'workflows',
+    from: 'cw.workflows',
     time: 'receivedAt',
     projection:
       '{ grantCode: 1, version: 1, status: 1, fetchStatus: 1, receivedAt: 1 }',
     fixed: () => []
   },
-  'gas.events': events,
-  'cw.events': events
+  'gas.events': eventsIn('gas.events'),
+  'cw.events': eventsIn('cw.events')
 }
 
 /** Whether a list has an "Open in Explore". */
@@ -294,7 +288,7 @@ export const toListQuery = (
     ? toFind({
         from: source.from,
         filter: [
-          ...source.fixed(bucket, facts),
+          ...source.fixed(facts),
           ...toFilterTests(bucket, facts),
           ...toRangeTests(source.time, window),
           ...toSearchTest(search)
@@ -326,7 +320,7 @@ export const findOthersItems: FindOthersItem[] = [
     by: 'business',
     toQuery: (business) =>
       toFind({
-        from: 'applications',
+        from: 'gas.applications',
         filter: [toTest(applicationBusiness, [business])],
         projection:
           '{ clientRef: 1, code: 1, currentConfigVersion: 1, currentStatus: 1, createdAt: 1 }',
@@ -339,7 +333,7 @@ export const findOthersItems: FindOthersItem[] = [
     by: 'sbi',
     toQuery: (sbi) =>
       [
-        'db.cases.aggregate([',
+        'db.cw.cases.aggregate([',
         `  { $match: { ${toTest('refs', [toSbiRef(sbi)])} } },`,
         "  { $group: { _id: '$currentStage', cases: { $sum: 1 }, latest: { $max: '$createdAt' } } },",
         '  { $sort: { cases: -1 } }',
@@ -352,7 +346,7 @@ export const findOthersItems: FindOthersItem[] = [
     by: 'sbi',
     toQuery: (sbi) =>
       toFind({
-        from: 'payments',
+        from: 'gas.payments',
         filter: [toTest('sbi', [sbi])],
         projection:
           "{ invoiceNumber: 1, 'source.agreementNumber': 1, 'agreement.code': 1, 'payments.status': 1, totalAmountPence: 1, 'payments.dueDate': 1 }",
@@ -366,7 +360,7 @@ export const findOthersItem = (value: string): FindOthersItem | null =>
 
 /** The record a Find others came from, by the path of its page. */
 export interface FoundRecord {
-  source: 'applications' | 'cases'
+  source: 'gas.applications' | 'cw.cases'
   noun: 'application' | 'case'
   /** Where its record keeps its code, its reference, its business name and its SBI. */
   paths: { code: string; ref: string; business: string; sbi: string }
@@ -378,7 +372,7 @@ const recordPaths: [RegExp, Omit<FoundRecord, 'code' | 'ref'>][] = [
   [
     /^\/dev-ops\/applications\/([^/?#]+)\/([^/?#]+)$/,
     {
-      source: 'applications',
+      source: 'gas.applications',
       noun: 'application',
       paths: {
         code: 'code',
@@ -391,7 +385,7 @@ const recordPaths: [RegExp, Omit<FoundRecord, 'code' | 'ref'>][] = [
   [
     /^\/dev-ops\/cases\/([^/?#]+)\/([^/?#]+)$/,
     {
-      source: 'cases',
+      source: 'cw.cases',
       noun: 'case',
       paths: {
         code: 'workflowCode',
