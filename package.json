@@ -9,7 +9,7 @@
     "#test/*": "./test/*"
   },
   "engines": {
-    "node": ">=24"
+    "node": ">=26"
   },
   "scripts": {
     "build:frontend": "vite build",
