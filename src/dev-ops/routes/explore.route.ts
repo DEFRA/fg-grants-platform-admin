@@ -8,6 +8,7 @@ import Joi from 'joi'
 
 import { config } from '../../common/config.ts'
 import type { EventBox, EventService } from '../use-cases/explore-calls.ts'
+import { defaultView } from '../use-cases/explore-page.ts'
 import type { ExplorePageData, ExploreView } from '../use-cases/explore-page.ts'
 import { shellCatalogue } from '../use-cases/shell-catalogue.ts'
 import type { ExploreOwner } from '../use-cases/held-runs.ts'
@@ -149,13 +150,11 @@ interface PageQuery {
   run?: string
   page?: number
   through?: number
-  view?: NamedView
+  view?: ExploreView
 }
 
-/** The one view an address names: the Table is named by none. */
-type NamedView = Exclude<ExploreView, 'table'>
-
-const viewOf = ({ view }: { view?: NamedView }): ExploreView => view ?? 'table'
+const viewOf = ({ view }: { view?: ExploreView }): ExploreView =>
+  view ?? defaultView
 
 const viewOrRestore = (request: Request, query: PageQuery) => {
   const { run, page, through } = query
@@ -166,8 +165,12 @@ const viewOrRestore = (request: Request, query: PageQuery) => {
     : restoreExploreUseCase({ ...asker, run: run!, through })
 }
 
-/** `view` says how to show results, never what was searched: only Documents is named. */
-const viewParam = Joi.string().valid('documents')
+/**
+ * `view` says how to show results, never what was searched: GPA names only the
+ * Table, and an address saved when the Table was the default still names
+ * Documents, which opens as the default does.
+ */
+const viewParam = Joi.string().valid('table', 'documents')
 
 /** The first window of the run a Run just held: not a reload, another run, a later window or every window again. */
 const isLanding = (arrival: string | null, query: PageQuery): boolean =>
@@ -216,7 +219,7 @@ interface RunPayload {
   list: string
   find?: string
   record?: string
-  view?: NamedView
+  view?: ExploreView
   show?: string
   result?: number
   at?: string

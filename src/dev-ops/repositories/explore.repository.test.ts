@@ -19,13 +19,13 @@ describe('queryExplore', () => {
   test('posts the query and its positions to GAS, and nothing more, waiting past GAS’s own deadline', async () => {
     vi.mocked(postToGas).mockResolvedValue({ rows: [] })
 
-    await queryExplore({ query: 'db.cases.find()', positions: 'p' })
+    await queryExplore({ query: 'db.cw.cases.find()', positions: 'p' })
 
     expect(postToGas).toHaveBeenCalledExactlyOnceWith(
       '/grant-admin/explore/query',
       {
         payload: {
-          query: 'db.cases.find()',
+          query: 'db.cw.cases.find()',
           positions: 'p'
         },
         timeoutMs: config.get('gas.exploreTimeoutMs')
@@ -37,10 +37,10 @@ describe('queryExplore', () => {
   test('asks for windows 1 to N as one answer', async () => {
     vi.mocked(postToGas).mockResolvedValue({ rows: [] })
 
-    await queryExplore({ query: 'db.cases.find()', windows: 3 })
+    await queryExplore({ query: 'db.cw.cases.find()', windows: 3 })
 
     expect(vi.mocked(postToGas).mock.calls[0][1]?.payload).toEqual({
-      query: 'db.cases.find()',
+      query: 'db.cw.cases.find()',
       windows: 3
     })
   })
@@ -50,13 +50,13 @@ describe('checkExplore', () => {
   test('asks GAS only to check the query', async () => {
     vi.mocked(postToGas).mockResolvedValue({ ok: true, vocabulary: null })
 
-    expect(await checkExplore('db.cases.find()')).toEqual({
+    expect(await checkExplore('db.cw.cases.find()')).toEqual({
       ok: true,
       vocabulary: null
     })
     expect(postToGas).toHaveBeenCalledExactlyOnceWith(
       '/grant-admin/explore/query',
-      { payload: { query: 'db.cases.find()', check: true } }
+      { payload: { query: 'db.cw.cases.find()', check: true } }
     )
   })
 })
@@ -75,7 +75,7 @@ describe('findVocabulary', () => {
 describe('streamExploreQuery', () => {
   const header = {
     header: {
-      source: { name: 'applications', noun: 'application' },
+      source: { name: 'gas.applications', noun: 'application' },
       download: { rows: 5000 }
     }
   }
@@ -115,13 +115,13 @@ describe('streamExploreQuery', () => {
   test('asks GAS to stream the download, letting go of a body that stops coming after GAS’s own deadline', async () => {
     responding(lineOf(header))
 
-    await streamExploreQuery({ query: 'db.cases.find()', positions: 'p' })
+    await streamExploreQuery({ query: 'db.cw.cases.find()', positions: 'p' })
 
     expect(streamFromGas).toHaveBeenCalledExactlyOnceWith(
       '/grant-admin/explore/query',
       {
         payload: {
-          query: 'db.cases.find()',
+          query: 'db.cw.cases.find()',
           positions: 'p',
           csv: true,
           documents: true,

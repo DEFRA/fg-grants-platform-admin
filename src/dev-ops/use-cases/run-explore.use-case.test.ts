@@ -25,7 +25,7 @@ vi.mock(import('../repositories/lists.repository.ts'))
 const owner = { session: 'session-a', user: 'user-a' }
 
 const typed =
-  "db.applications.find(\n  { code: 'woodland' },\n  { clientRef: 1 }\n)"
+  "db.gas.applications.find(\n  { code: 'woodland' },\n  { clientRef: 1 }\n)"
 
 /** As @hapi/wreck rejects for a non-2xx answer. */
 const responseError = (statusCode: number, body: object = {}) =>
@@ -43,7 +43,7 @@ const connectionError = () =>
 const answer = (
   overrides: Partial<ExploreAnswer & WithVocabulary> = {}
 ): ExploreAnswer & WithVocabulary => ({
-  source: { name: 'applications', noun: 'application' },
+  source: { name: 'gas.applications', noun: 'application' },
   mode: 'rows',
   read: 'exact',
   columns: [
@@ -116,7 +116,7 @@ const listed = (from: string, look: Partial<ListLook> = {}): ExploreWayIn => ({
 })
 
 const vocabulary = {
-  sources: [{ name: 'cases', label: 'Cases', time: null, paths: [] }]
+  sources: [{ name: 'cw.cases', label: 'Cases', time: null, paths: [] }]
 }
 
 const applicationRecord = '/dev-ops/applications/woodland/wmp-aa1-bb2'
@@ -139,11 +139,11 @@ beforeEach(() => {
 })
 
 describe('runExploreUseCase', () => {
-  test('checks a typed query, then holds it, reading nothing yet', async () => {
+  test('checks a typed query, then holds it in Documents, reading nothing yet', async () => {
     expect(await run({ kind: 'typed', q: typed })).toEqual({
       kind: 'held',
       id: expect.stringMatching(/^[0-9a-f-]{36}$/),
-      view: 'table'
+      view: 'documents'
     })
     expect(checkExplore).toHaveBeenCalledExactlyOnceWith(typed)
     expect(queryExplore).not.toHaveBeenCalled()
@@ -153,32 +153,32 @@ describe('runExploreUseCase', () => {
   })
 
   test.each([
-    ['typed', { kind: 'typed' as const, q: typed, view: 'documents' as const }],
+    ['typed', { kind: 'typed' as const, q: typed, view: 'table' as const }],
     [
       'picked',
       {
         kind: 'pick' as const,
         pick: 'applications',
-        view: 'documents' as const
+        view: 'table' as const
       }
     ]
   ])('lands a %s run in the view the editor was in', async (_, wayIn) => {
-    expect(await run(wayIn)).toMatchObject({ kind: 'held', view: 'documents' })
+    expect(await run(wayIn)).toMatchObject({ kind: 'held', view: 'table' })
   })
 
   test('keeps the editor’s view on a query it says is too long', async () => {
     const outcome = await run({
       kind: 'typed',
       q: 'x'.repeat(5000),
-      view: 'documents'
+      view: 'table'
     })
 
-    expect(outcome).toMatchObject({ kind: 'page', page: { view: 'documents' } })
+    expect(outcome).toMatchObject({ kind: 'page', page: { view: 'table' } })
   })
 
   test('holds the typed query its run reads', async () => {
     expect(await heldText({ kind: 'typed', q: typed })).toBe(typed)
-    expect(sent()).toEqual([{ query: typed }])
+    expect(sent()).toEqual([{ query: typed, starts: true }])
   })
 
   test('turns CRLF line breaks into LF, so GAS’s places line up with the editor’s text', async () => {
@@ -214,7 +214,7 @@ describe('runExploreUseCase', () => {
   })
 
   test('says a query over 4,000 characters where it goes over, asking GAS nothing', async () => {
-    const q = `db.applications.find({ business: '${'x'.repeat(4000)}' })`
+    const q = `db.gas.applications.find({ business: '${'x'.repeat(4000)}' })`
 
     expect(await run({ kind: 'typed', q })).toMatchObject({
       kind: 'page',
@@ -256,7 +256,7 @@ describe('runExploreUseCase', () => {
       expect(
         await heldText({ kind: 'pick', pick: 'frps-cases-by-status' })
       ).toBe(
-        "db.cases.aggregate([\n  { $match: { workflowCode: 'frps-private-beta', createdAt: { $gte: ISODate('2026-11-14') } } },\n  { $group: { _id: '$currentStatus', cases: { $sum: 1 } } }\n])"
+        "db.cw.cases.aggregate([\n  { $match: { workflowCode: 'frps-private-beta', createdAt: { $gte: ISODate('2026-11-14') } } },\n  { $group: { _id: '$currentStatus', cases: { $sum: 1 } } }\n])"
       )
     } finally {
       vi.useRealTimers()
@@ -288,22 +288,22 @@ describe('runExploreUseCase', () => {
 
     const [before] = await recentQueries(owner)
 
-    await run({ kind: 'typed', q: 'db.cases.find()' })
+    await run({ kind: 'typed', q: 'db.cw.cases.find()' })
     await run({ kind: 'typed', q: typed })
 
     expect(await recentQueries(owner)).toEqual([
       before,
-      { id: expect.any(String), q: 'db.cases.find()' }
+      { id: expect.any(String), q: 'db.cw.cases.find()' }
     ])
   })
 
   test('keeps the last six Recent queries', async () => {
     for (const n of [1, 2, 3, 4, 5, 6, 7]) {
-      await run({ kind: 'typed', q: `db.applications.find().limit(${n})` })
+      await run({ kind: 'typed', q: `db.gas.applications.find().limit(${n})` })
     }
 
     expect((await recentQueries(owner)).map(({ q }) => q)).toEqual(
-      [7, 6, 5, 4, 3, 2].map((n) => `db.applications.find().limit(${n})`)
+      [7, 6, 5, 4, 3, 2].map((n) => `db.gas.applications.find().limit(${n})`)
     )
   })
 
@@ -396,14 +396,14 @@ describe('runExploreUseCase', () => {
         })
       )
     ).toBe(
-      "db.applications.find(\n  { code: 'example-grant', createdAt: { $gte: ISODate('2026-10-01T00:00:00.000Z'), $lte: ISODate('2026-10-31T23:59:59.999Z') }, refs: 'ref:wmp-aa1-bb2' },\n  { clientRef: 1, code: 1, currentStatus: 1, createdAt: 1 }\n).sort({ createdAt: -1 })"
+      "db.gas.applications.find(\n  { code: 'example-grant', createdAt: { $gte: ISODate('2026-10-01T00:00:00.000Z'), $lte: ISODate('2026-10-31T23:59:59.999Z') }, refs: 'ref:wmp-aa1-bb2' },\n  { clientRef: 1, code: 1, currentStatus: 1, createdAt: 1 }\n).sort({ createdAt: -1 })"
     )
     expect(checkExplore).not.toHaveBeenCalled()
   })
 
   test('opens a list with nothing on as an empty filter', async () => {
     expect(await heldText(listed('applications'))).toBe(
-      'db.applications.find(\n  {},\n  { clientRef: 1, code: 1, currentStatus: 1, createdAt: 1 }\n).sort({ createdAt: -1 })'
+      'db.gas.applications.find(\n  {},\n  { clientRef: 1, code: 1, currentStatus: 1, createdAt: 1 }\n).sort({ createdAt: -1 })'
     )
   })
 
@@ -419,29 +419,29 @@ describe('runExploreUseCase', () => {
     [
       'cases',
       { workflowCode: 'example-grant', currentConfigVersion: '1.0.0' },
-      "db.cases.find(\n  { workflowCode: 'example-grant', currentConfigVersion: '1.0.0' },\n  { caseRef: 1, workflowCode: 1, currentStatus: 1, createdAt: 1 }\n).sort({ createdAt: -1 })"
+      "db.cw.cases.find(\n  { workflowCode: 'example-grant', currentConfigVersion: '1.0.0' },\n  { caseRef: 1, workflowCode: 1, currentStatus: 1, createdAt: 1 }\n).sort({ createdAt: -1 })"
     ],
     [
       'grants',
       { grantCode: 'woodland', worstFetchStatus: ['fetched', 'pending'] },
-      "db.grants.find(\n  { grantCode: 'woodland', worstFetchStatus: { $in: ['fetched', 'pending'] } },\n  { grantCode: 1, version: 1, status: 1, worstFetchStatus: 1, receivedAt: 1 }\n).sort({ receivedAt: -1 })"
+      "db.gas.grants.find(\n  { grantCode: 'woodland', worstFetchStatus: { $in: ['fetched', 'pending'] } },\n  { grantCode: 1, version: 1, status: 1, worstFetchStatus: 1, receivedAt: 1 }\n).sort({ receivedAt: -1 })"
     ],
     [
       'workflows',
       { grantCode: 'woodland-creation' },
-      "db.workflows.find(\n  { grantCode: 'woodland-creation' },\n  { grantCode: 1, version: 1, status: 1, fetchStatus: 1, receivedAt: 1 }\n).sort({ receivedAt: -1 })"
+      "db.cw.workflows.find(\n  { grantCode: 'woodland-creation' },\n  { grantCode: 1, version: 1, status: 1, fetchStatus: 1, receivedAt: 1 }\n).sort({ receivedAt: -1 })"
     ]
   ])('opens %s with its filters, as stored', async (from, facts, query) => {
     expect(await heldText(listed(from, { facts }))).toBe(query)
   })
 
   test.each([
-    ['events/gas', 'GAS', ['outbox'], ", box: 'outbox'"],
-    ['events/cw', 'CW', ['inbox'], ", box: 'inbox'"],
-    ['events/gas', 'GAS', [], ''],
-    ['events/cw', 'CW', ['outbox', 'inbox'], '']
+    ['events/gas', 'gas', ['outbox'], "box: 'outbox', "],
+    ['events/cw', 'cw', ['inbox'], "box: 'inbox', "],
+    ['events/gas', 'gas', [], ''],
+    ['events/cw', 'cw', ['outbox', 'inbox'], '']
   ])(
-    'opens %s with its service, and its box when %j is the one queue picked',
+    'opens %s in its service’s events, with its box when %j is the one queue picked',
     async (from, service, queues, box) => {
       expect(
         await heldText(
@@ -451,7 +451,7 @@ describe('runExploreUseCase', () => {
           })
         )
       ).toBe(
-        `db.events.find(\n  { service: '${service}'${box}, eventType: 'CreateCase', refs: 'id:66f000000000000000000001' },\n  { publicationDate: 1, eventType: 1, status: 1, 'event.id': 1, 'lastError.message': 1 }\n).sort({ publicationDate: -1 })`
+        `db.${service}.events.find(\n  { ${box}eventType: 'CreateCase', refs: 'id:66f000000000000000000001' },\n  { publicationDate: 1, eventType: 1, status: 1, 'event.id': 1, 'lastError.message': 1 }\n).sort({ publicationDate: -1 })`
       )
     }
   )
@@ -463,7 +463,7 @@ describe('runExploreUseCase', () => {
           facts: { box: ['inbox'], eventType: ['Audit'] }
         })
       )
-    ).toContain("{ service: 'GAS', box: 'inbox', eventType: 'Audit' }")
+    ).toContain("db.gas.events.find(\n  { box: 'inbox', eventType: 'Audit' }")
   })
 
   test('asks GAS only where the list is, then reads what it shows from the list GAS named', async () => {
@@ -555,15 +555,15 @@ describe('runExploreUseCase', () => {
   test.each([
     [
       'applications-by-business',
-      "db.applications.find(\n  { 'phases.answers.applicant.business.name': 'Hilltop Farm' },\n  { clientRef: 1, code: 1, currentConfigVersion: 1, currentStatus: 1, createdAt: 1 }\n).sort({ createdAt: -1 })"
+      "db.gas.applications.find(\n  { 'phases.answers.applicant.business.name': 'Hilltop Farm' },\n  { clientRef: 1, code: 1, currentConfigVersion: 1, currentStatus: 1, createdAt: 1 }\n).sort({ createdAt: -1 })"
     ],
     [
       'cases-by-sbi',
-      "db.cases.aggregate([\n  { $match: { refs: 'sbi:200000002' } },\n  { $group: { _id: '$currentStage', cases: { $sum: 1 }, latest: { $max: '$createdAt' } } },\n  { $sort: { cases: -1 } }\n])"
+      "db.cw.cases.aggregate([\n  { $match: { refs: 'sbi:200000002' } },\n  { $group: { _id: '$currentStage', cases: { $sum: 1 }, latest: { $max: '$createdAt' } } },\n  { $sort: { cases: -1 } }\n])"
     ],
     [
       'payments-by-sbi',
-      "db.payments.find(\n  { sbi: '200000002' },\n  { invoiceNumber: 1, 'source.agreementNumber': 1, 'agreement.code': 1, 'payments.status': 1, totalAmountPence: 1, 'payments.dueDate': 1 }\n).sort({ 'payments.dueDate': -1 })"
+      "db.gas.payments.find(\n  { sbi: '200000002' },\n  { invoiceNumber: 1, 'source.agreementNumber': 1, 'agreement.code': 1, 'payments.status': 1, totalAmountPence: 1, 'payments.dueDate': 1 }\n).sort({ 'payments.dueDate': -1 })"
     ]
   ])(
     'finds others %s: reads the application’s business name and SBI through Explore, then holds its query',
@@ -577,7 +577,7 @@ describe('runExploreUseCase', () => {
       ).toBe(query)
       expect(queryExplore).toHaveBeenNthCalledWith(1, {
         query:
-          "db.applications.find(\n  { code: 'woodland', clientRef: 'wmp-aa1-bb2' },\n  { business: '$phases.answers.applicant.business.name', sbi: '$identifiers.sbi' }\n).limit(1)"
+          "db.gas.applications.find(\n  { code: 'woodland', clientRef: 'wmp-aa1-bb2' },\n  { business: '$phases.answers.applicant.business.name', sbi: '$identifiers.sbi' }\n).limit(1)"
       })
     }
   )
@@ -627,7 +627,7 @@ describe('runExploreUseCase', () => {
     })
 
     expect(sent()[0].query).toBe(
-      "db.cases.find(\n  { workflowCode: 'frps-private-beta', caseRef: 'CASE-1' },\n  { business: '$payload.answers.applicant.business.name', sbi: '$payload.identifiers.sbi' }\n).limit(1)"
+      "db.cw.cases.find(\n  { workflowCode: 'frps-private-beta', caseRef: 'CASE-1' },\n  { business: '$payload.answers.applicant.business.name', sbi: '$payload.identifiers.sbi' }\n).limit(1)"
     )
   })
 
@@ -660,7 +660,7 @@ describe('runExploreUseCase', () => {
 
       expect(await run({ kind: 'find', find, record })).toMatchObject({
         kind: 'page',
-        page: { q: 'db.applications.find()', run: null, notice, vocabulary }
+        page: { q: 'db.gas.applications.find()', run: null, notice, vocabulary }
       })
       expect(sent()).toHaveLength(1)
       expect(findVocabulary).not.toHaveBeenCalled()
@@ -700,7 +700,7 @@ describe('runExploreUseCase', () => {
     ).toMatchObject({
       kind: 'page',
       page: {
-        q: 'db.applications.find()',
+        q: 'db.gas.applications.find()',
         result: {
           outcome: 'failed',
           failure: {
@@ -825,13 +825,13 @@ describe('Show it', () => {
     expect((await recentQueries(owner)).map(({ q }) => q)).toEqual([typed])
 
     for (let n = 1; n <= 9; n += 1) {
-      await heldRun(`db.applications.find().limit(${n})`)
+      await heldRun(`db.gas.applications.find().limit(${n})`)
     }
 
     expect(await findLiveRun(owner, source)).not.toBeNull()
     expect(await findLiveRun(owner, id)).not.toBeNull()
 
-    await heldRun('db.applications.find().limit(10)')
+    await heldRun('db.gas.applications.find().limit(10)')
 
     expect(await findLiveRun(owner, source)).toBeNull()
     expect(await findLiveRun(owner, id)).toBeNull()

@@ -3,7 +3,13 @@ import { BSON } from 'bson'
 
 import { checkExploreQuery, runExplore } from './explore-calls.ts'
 import type { ExploreAnswer, Explored } from './explore-calls.ts'
-import { expired, readPage, toEditor, toPage } from './explore-page.ts'
+import {
+  defaultView,
+  expired,
+  readPage,
+  toEditor,
+  toPage
+} from './explore-page.ts'
 import type {
   ExploreAsker,
   ExplorePageOutcome,
@@ -104,7 +110,7 @@ type WayIn<K extends ExploreWayIn['kind']> = (
 const toHeld = async (
   { owner }: ExploreAsker,
   q: string,
-  view: ExploreView = 'table'
+  view: ExploreView = defaultView
 ): Promise<ExploreHeld> => ({
   kind: 'held',
   id: await holdRun(owner, q),

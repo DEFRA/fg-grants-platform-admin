@@ -27,7 +27,7 @@ const credentials = {
 
 const id = '0b6f3e2a-5c1d-4e8f-9a7b-2c3d4e5f6a7b'
 
-const q = 'db.applications.find()'
+const q = 'db.gas.applications.find()'
 
 /** A record's `_id` as GAS sends it: base64 BSON of `{ _id }`. */
 const idOf = (_id: unknown) =>
@@ -38,7 +38,7 @@ const lastLinesOf = (payload: string, n: number) =>
   payload.split('\r\n').slice(-n - 1, -1)
 
 const csvAnswer: ExploreAnswer = {
-  source: { name: 'applications', noun: 'application' },
+  source: { name: 'gas.applications', noun: 'application' },
   mode: 'rows',
   read: 'exact',
   columns: [
@@ -162,7 +162,7 @@ describe('Download CSV', () => {
     expect(statusCode).toBe(statusCodes.ok)
     expect(headers['content-type']).toBe('text/csv; charset=utf-8')
     expect(headers['content-disposition']).toBe(
-      'attachment; filename="explore-applications.csv"'
+      'attachment; filename="explore-gas-applications.csv"'
     )
     expect(headers['cache-control']).toBe('no-store')
     expect(payload).toBe(
@@ -196,31 +196,31 @@ describe('Download CSV', () => {
     [
       'its rows, by the limit it ran with',
       'rows',
-      'explore-applications-stopped-at-4000-rows.csv',
+      'explore-gas-applications-stopped-at-4000-rows.csv',
       '"# Stopped at the 4,000-row limit: searched back to 2026-09-01T00:00:00.000Z. Run a narrower query for the rest."'
     ],
     [
       'its time',
       'time',
-      'explore-applications-stopped-at-time-limit.csv',
+      'explore-gas-applications-stopped-at-time-limit.csv',
       '# Stopped at the 10-second time limit: searched back to 2026-09-01T00:00:00.000Z. Run a narrower query for the rest.'
     ],
     [
       'its windows',
       'windows',
-      'explore-applications-stopped-at-50-windows.csv',
+      'explore-gas-applications-stopped-at-50-windows.csv',
       '# Stopped at the 50-window limit: searched back to 2026-09-01T00:00:00.000Z. Run a narrower query for the rest.'
     ],
     [
       'its size',
       'bytes',
-      'explore-applications-stopped-at-size-limit.csv',
+      'explore-gas-applications-stopped-at-size-limit.csv',
       '# Stopped at the 256 MiB size limit: searched back to 2026-09-01T00:00:00.000Z. Run a narrower query for the rest.'
     ],
     [
       'a later window it couldn’t read',
       'error',
-      'explore-applications-stopped-early.csv',
+      'explore-gas-applications-stopped-early.csv',
       '"# Stopped early, as a later part of the search couldn’t be read: searched back to 2026-09-01T00:00:00.000Z. Run a narrower query for the rest."'
     ]
   ] as const)(
@@ -260,7 +260,7 @@ describe('Download CSV', () => {
     const { headers } = await download()
 
     expect(headers['content-disposition']).toBe(
-      'attachment; filename="explore-applications-stopped-at-200-rows.csv"'
+      'attachment; filename="explore-gas-applications-stopped-at-200-rows.csv"'
     )
   })
 
@@ -292,7 +292,7 @@ describe('Download CSV', () => {
     const { headers, payload } = await download()
 
     expect(headers['content-disposition']).toBe(
-      'attachment; filename="explore-applications.csv"'
+      'attachment; filename="explore-gas-applications.csv"'
     )
     expect(lastLinesOf(payload, 1)).toEqual(['\'@sum,[],-3,,"A, ""B"""'])
   })
@@ -399,7 +399,7 @@ describe('Download CSV', () => {
 
 describe('Download JSON', () => {
   const header = {
-    source: { name: 'applications', noun: 'application' },
+    source: { name: 'gas.applications', noun: 'application' },
     download: { rows: 5000 }
   }
 
@@ -445,7 +445,7 @@ describe('Download JSON', () => {
     expect(statusCode).toBe(statusCodes.ok)
     expect(headers['content-type']).toBe('application/json; charset=utf-8')
     expect(headers['content-disposition']).toBe(
-      'attachment; filename="explore-applications.json"'
+      'attachment; filename="explore-gas-applications.json"'
     )
     expect(headers['cache-control']).toBe('no-store')
     expect(JSON.parse(payload)).toEqual([
