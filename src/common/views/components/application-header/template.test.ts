@@ -18,6 +18,18 @@ describe('application header component', () => {
     ).toBe('Example Woodland Holdings')
   })
 
+  test('names the application in a paragraph on a page with its own h1', () => {
+    const $header = render('application-header', {
+      ...params,
+      titleElement: 'p'
+    })
+
+    expect($header('h1')).toHaveLength(0)
+    expect(
+      $header('p[data-testid="application-header-title"]').text().trim()
+    ).toBe('Example Woodland Holdings')
+  })
+
   // The component names no field: which ones appear, and in what order, is the
   // grant definition's decision. The colon between label and value is drawn by
   // css, so it is absent here and unannounced by a screen reader.

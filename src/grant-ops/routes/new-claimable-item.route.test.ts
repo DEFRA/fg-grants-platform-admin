@@ -68,6 +68,7 @@ const givenClaims = (
     availableEntitlements,
     claimableEntitlements: [],
     claims: [],
+    availableTabs: ['claims'],
     access
   })
 
@@ -94,6 +95,7 @@ const givenClaims = (
         availableEntitlements,
         claimableEntitlements: [],
         entitlementTemplate,
+        availableTabs: ['claims'],
         access: 'full'
       }
     })
@@ -319,6 +321,7 @@ describe('newClaimableItemRoute', () => {
       availableEntitlements: [template()],
       claimableEntitlements: [],
       entitlementTemplate: template(),
+      availableTabs: ['claims'],
       access: 'full'
     })
 
@@ -614,6 +617,7 @@ describe('createClaimableItemRoute', () => {
       availableEntitlements: [bounded()],
       claimableEntitlements: [],
       claims: [],
+      availableTabs: ['claims'],
       access: 'full'
     })
 

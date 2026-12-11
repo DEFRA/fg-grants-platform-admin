@@ -1,0 +1,32 @@
+{% from "govuk/components/details/macro.njk" import govukDetails %}
+{% from "govuk/components/summary-list/macro.njk" import govukSummaryList %}
+
+{# A requirement's changes, newest first. Each says what happened, who and
+   when, then the reason and the wording it left. Drawn only once it has changed. #}
+{% macro historyEntries(entries) %}
+  {% for entry in entries %}
+    <h3 class="govuk-heading-s govuk-!-margin-bottom-1" data-testid="requirement-history-heading">{{ entry.heading }}</h3>
+    <p class="govuk-body-s {{ 'govuk-!-margin-bottom-2' if entry.rows | length else 'govuk-!-margin-bottom-6' }}" data-testid="requirement-history-when">{{ entry.when }}</p>
+    {% if entry.rows | length %}
+      {{ govukSummaryList({
+        rows: entry.rows,
+        classes: "govuk-!-margin-bottom-6",
+        attributes: { "data-testid": "requirement-history-entry" }
+      }) }}
+    {% endif %}
+  {% endfor %}
+{% endmacro %}
+
+<h2 class="govuk-heading-m">History</h2>
+{{ historyEntries(params.latest) }}
+{% if params.older %}
+  {{ govukDetails({
+    summaryText: params.older.label,
+    html: historyEntries(params.older.entries),
+    attributes: { "data-testid": "requirement-history-older" }
+  }) }}
+{% endif %}
+{% if params.originalText %}
+  <h3 class="govuk-heading-s govuk-!-margin-bottom-1">Original wording</h3>
+  <p class="govuk-body" data-testid="requirement-history-original">{{ params.originalText }}</p>
+{% endif %}

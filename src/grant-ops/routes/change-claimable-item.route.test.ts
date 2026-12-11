@@ -93,6 +93,7 @@ const givenEntitlement = (
     claims: [submittedClaim],
     claimableEntitlement: entitlement(overrides),
     entitlementTemplate: template(),
+    availableTabs: ['claims'],
     access: 'full'
   })
 
@@ -140,6 +141,7 @@ describe('changeClaimableItemRoute', () => {
       availableEntitlements: [template()],
       claimableEntitlements: [entitlement()],
       claims: [submittedClaim],
+      availableTabs: ['claims'],
       access: 'full'
     })
   })
@@ -173,6 +175,7 @@ describe('changeClaimableItemRoute', () => {
       availableEntitlements: [template()],
       claimableEntitlements: [entitlement()],
       claims: [submittedClaim],
+      availableTabs: ['claims'],
       access: 'view-only'
     })
 
@@ -303,6 +306,7 @@ describe('changeClaimableItemRoute', () => {
       availableEntitlements: [],
       claimableEntitlements: [],
       claims: [submittedClaim],
+      availableTabs: ['claims'],
       access: 'full'
     })
 
@@ -330,6 +334,7 @@ describe('changeClaimableItemRoute', () => {
       claims: [],
       claimableEntitlement: entitlement(),
       entitlementTemplate: template(),
+      availableTabs: ['claims'],
       access: 'full'
     })
 
@@ -392,6 +397,7 @@ describe('updateClaimableItemRoute', () => {
       availableEntitlements: [],
       claimableEntitlements: [],
       claims: [submittedClaim],
+      availableTabs: ['claims'],
       access: 'full'
     })
     vi.mocked(updateEntitlement).mockResolvedValue()
@@ -412,6 +418,7 @@ describe('updateClaimableItemRoute', () => {
       availableEntitlements: [],
       claimableEntitlements: [],
       claims: [submittedClaim],
+      availableTabs: ['claims'],
       access: 'view-only'
     })
 
@@ -551,6 +558,7 @@ describe('updateClaimableItemRoute', () => {
         claims: [submittedClaim],
         claimableEntitlement: entitlement(),
         entitlementTemplate: template(),
+        availableTabs: ['claims'],
         access: 'full'
       })
       .mockResolvedValueOnce({
@@ -570,6 +578,7 @@ describe('updateClaimableItemRoute', () => {
             }
           }
         }),
+        availableTabs: ['claims'],
         access: 'full'
       })
 
@@ -595,6 +604,7 @@ describe('updateClaimableItemRoute', () => {
         claims: [],
         claimableEntitlement: entitlement(),
         entitlementTemplate: template(),
+        availableTabs: ['claims'],
         access: 'full'
       })
       .mockRejectedValueOnce(gasRefusal(409, claimed, 'ENTITLEMENT_CLAIMED'))

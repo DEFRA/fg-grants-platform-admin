@@ -18,9 +18,35 @@ import {
   viewAllowListRoute
 } from './routes/allow-list.route.ts'
 import { saveGrantSettingsRoute } from './routes/grant-settings.route.ts'
+import {
+  addRequirementRoute,
+  viewAddRequirementRoute
+} from './routes/add-requirement.route.ts'
+import {
+  chooseTemplateRoute,
+  viewChooseTemplateRoute
+} from './routes/choose-template.route.ts'
+import {
+  removeRequirementRoute,
+  viewRemoveRequirementRoute
+} from './routes/remove-requirement.route.ts'
+import {
+  viewRequirementChangesPageRoute,
+  viewRequirementChangesRoute
+} from './routes/requirement-changes.route.ts'
+import {
+  submitRequirementRoute,
+  viewRequirementRoute
+} from './routes/requirement.route.ts'
+import { restoreRequirementRoute } from './routes/restore-requirement.route.ts'
+import {
+  splitRequirementRoute,
+  viewSplitRequirementRoute
+} from './routes/split-requirement.route.ts'
 import { viewClaimsRoute } from './routes/view-claims.route.ts'
 import { viewGrantOpsRoute } from './routes/view-grant-ops.route.ts'
 import { viewGrantTypesRoute } from './routes/view-grant-types.route.ts'
+import { viewRequirementsRoutes } from './routes/view-requirements.route.ts'
 
 export const grantOps = {
   plugin: {
@@ -46,7 +72,21 @@ export const grantOps = {
             newClaimableItemRoute,
             createClaimableItemRoute,
             changeClaimableItemRoute,
-            updateClaimableItemRoute
+            updateClaimableItemRoute,
+            ...viewRequirementsRoutes,
+            viewRequirementChangesRoute,
+            viewRequirementChangesPageRoute,
+            viewRequirementRoute,
+            submitRequirementRoute,
+            viewChooseTemplateRoute,
+            chooseTemplateRoute,
+            viewAddRequirementRoute,
+            addRequirementRoute,
+            viewSplitRequirementRoute,
+            splitRequirementRoute,
+            viewRemoveRequirementRoute,
+            removeRequirementRoute,
+            restoreRequirementRoute
           ])
         )
       )

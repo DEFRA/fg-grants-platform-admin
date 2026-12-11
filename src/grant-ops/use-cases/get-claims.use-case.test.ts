@@ -13,6 +13,7 @@ const claims = {
   availableEntitlements: [],
   claimableEntitlements: [],
   claims: [],
+  availableTabs: ['claims'],
   access: 'full' as const
 }
 

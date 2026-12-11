@@ -1,0 +1,32 @@
+{% extends 'layouts/requirements.njk' %}
+
+{% from "requirement-submit/macro.njk" import appRequirementSubmit %}
+{% from "govuk/components/checkboxes/macro.njk" import govukCheckboxes %}
+{% from "govuk/components/summary-list/macro.njk" import govukSummaryList %}
+
+{% block requirementsContent %}
+  <span class="govuk-caption-l">{{ caption }}</span>
+  <h1 class="govuk-heading-l" data-testid="requirement-heading">{{ heading }}</h1>
+
+  {{ govukSummaryList({ rows: [{ key: { text: "Applies to" }, value: { text: appliesTo } }] }) }}
+
+  <div class="govuk-inset-text app-requirement-text" id="wording" data-testid="requirement-wording">{{ wording }}</div>
+
+  <form method="post" novalidate data-testid="requirement-form">
+    <input type="hidden" name="revision" value="{{ form.revision }}">
+
+    {% if subjects %}
+      <input type="hidden" name="scope" value="some">
+      {{ govukCheckboxes({
+        idPrefix: subjects.idPrefix,
+        name: subjects.name,
+        items: subjects.items,
+        fieldset: { legend: { text: subjects.legend, classes: "govuk-fieldset__legend--m" } },
+        errorMessage: { text: subjects.error } if subjects.error else none,
+        attributes: { "data-testid": "requirement-subjects" }
+      }) }}
+    {% endif %}
+    <p class="govuk-body" data-testid="requirement-consequence">{{ consequence }}</p>
+    {{ appRequirementSubmit({ form: form, submitClasses: "govuk-button--warning" }) }}
+  </form>
+{% endblock %}

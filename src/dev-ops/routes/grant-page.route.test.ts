@@ -516,8 +516,8 @@ describe('the grant alerts', () => {
       {
         tone: 'warning',
         title:
-          'This grant has no admin role, so GAS refuses administration to everyone.',
-        text: 'Administration needs an admin role in the grant definition (admin.role, such as ROLE_WMP_ADMIN). Publish a version that sets one.',
+          'This grant has no admin role, so GAS refuses its settings and allow list to everyone.',
+        text: 'The settings and allow list need an admin role in the grant definition (admin.role, such as ROLE_WMP_ADMIN). Publish a version that sets one.',
         action: ''
       },
       expect.objectContaining({ tone: 'info' })
@@ -557,7 +557,7 @@ describe('the grant alerts', () => {
       const { $ } = await viewPage()
 
       expect(alertsOf($).map(({ title }) => title)).not.toContain(
-        'This grant has no admin role, so GAS refuses administration to everyone.'
+        'This grant has no admin role, so GAS refuses its settings and allow list to everyone.'
       )
     }
   )
