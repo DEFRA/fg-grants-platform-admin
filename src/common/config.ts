@@ -44,8 +44,6 @@ interface ConfigSchema {
     format: 'ecs' | 'pino-pretty'
     redact: string[]
   }
-  httpProxy: string | null
-  isSecureContextEnabled: boolean
   session: {
     cache: {
       engine: 'redis' | 'memory'
@@ -76,7 +74,6 @@ interface ConfigSchema {
     password: string
     keyPrefix: string
     useSingleInstanceCache: boolean
-    useTLS: boolean
   }
   nunjucks: {
     watch: boolean
@@ -198,19 +195,6 @@ export const config = convict<ConfigSchema>({
       env: 'LOG_REDACT'
     }
   },
-  httpProxy: {
-    doc: 'HTTP Proxy',
-    format: String,
-    nullable: true,
-    default: null,
-    env: 'HTTP_PROXY'
-  },
-  isSecureContextEnabled: {
-    doc: 'Enable Secure Context',
-    format: Boolean,
-    default: isProduction,
-    env: 'ENABLE_SECURE_CONTEXT'
-  },
   session: {
     cache: {
       engine: {
@@ -328,12 +312,6 @@ export const config = convict<ConfigSchema>({
       format: Boolean,
       default: !isProduction,
       env: 'USE_SINGLE_INSTANCE_CACHE'
-    },
-    useTLS: {
-      doc: 'Connect to redis using TLS',
-      format: Boolean,
-      default: isProduction,
-      env: 'REDIS_TLS'
     }
   },
   nunjucks: {
