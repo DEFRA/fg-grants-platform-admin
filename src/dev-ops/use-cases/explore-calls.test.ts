@@ -37,10 +37,10 @@ describe('runExplore', () => {
   test('asks GAS to run the query', async () => {
     vi.mocked(queryExplore).mockResolvedValue({} as never)
 
-    await runExplore({ query: 'db.cases.find()' })
+    await runExplore({ query: 'db.cw.cases.find()' })
 
     expect(queryExplore).toHaveBeenCalledExactlyOnceWith({
-      query: 'db.cases.find()'
+      query: 'db.cw.cases.find()'
     })
   })
 
@@ -260,7 +260,7 @@ describe('runExplore', () => {
   ])('says how %s failed', async (_, error, failure) => {
     vi.mocked(queryExplore).mockRejectedValue(error)
 
-    expect(await runExplore({ query: 'db.cases.find()' })).toEqual({
+    expect(await runExplore({ query: 'db.cw.cases.find()' })).toEqual({
       result: { outcome: 'failed', failure },
       vocabulary: null
     })
@@ -272,7 +272,7 @@ describe('runExplore', () => {
       vocabulary
     } as never)
 
-    expect(await runExplore({ query: 'db.cases.find()' })).toEqual({
+    expect(await runExplore({ query: 'db.cw.cases.find()' })).toEqual({
       result: { outcome: 'read', answer: { rows: [] } },
       vocabulary
     })
@@ -282,7 +282,7 @@ describe('runExplore', () => {
     vi.mocked(queryExplore).mockResolvedValue({ rows: [] } as never)
 
     expect(
-      (await runExplore({ query: 'db.cases.find()' })).vocabulary
+      (await runExplore({ query: 'db.cw.cases.find()' })).vocabulary
     ).toBeNull()
   })
 
@@ -291,7 +291,7 @@ describe('runExplore', () => {
       responseError(400, { reason: 'QUERY_REFUSED', vocabulary })
     )
 
-    expect(await runExplore({ query: 'db.cases.find()' })).toEqual({
+    expect(await runExplore({ query: 'db.cw.cases.find()' })).toEqual({
       result: {
         outcome: 'failed',
         failure: { kind: 'refused', service: 'GAS', message: null }
@@ -305,7 +305,7 @@ describe('runExplore', () => {
       responseError(500, { message: 'secret' })
     )
 
-    await runExplore({ query: 'db.cases.find()' })
+    await runExplore({ query: 'db.cw.cases.find()' })
 
     expect(logger.warn).toHaveBeenCalledExactlyOnceWith(
       'Could not run an Explore query in fg-gas-backend: Error: Response Error: 500'
@@ -316,7 +316,7 @@ describe('runExplore', () => {
   test('warns of a GAS that can’t run queries for now', async () => {
     vi.mocked(queryExplore).mockRejectedValue(responseError(503))
 
-    await runExplore({ query: 'db.cases.find()' })
+    await runExplore({ query: 'db.cw.cases.find()' })
 
     expect(logger.warn).toHaveBeenCalledExactlyOnceWith(
       'Could not run an Explore query in fg-gas-backend: Error: Response Error: 503'
@@ -332,7 +332,7 @@ describe('runExplore', () => {
   ])('logs the call and its end as a pair when GAS %s', async (_, answer) => {
     answer()
 
-    await runExplore({ query: 'db.cases.find()' })
+    await runExplore({ query: 'db.cw.cases.find()' })
 
     expect(vi.mocked(logger.info).mock.calls).toEqual([
       ['Asking fg-gas-backend to run an Explore query'],
@@ -344,12 +344,12 @@ describe('runExplore', () => {
     vi.mocked(queryExplore).mockRejectedValueOnce(
       responseError(404, { statusCode: 404, error: 'Not Found' })
     )
-    await runExplore({ query: 'db.cases.find()' })
+    await runExplore({ query: 'db.cw.cases.find()' })
 
     vi.mocked(queryExplore).mockRejectedValueOnce(
       responseError(400, { reason: 'QUERY_REFUSED' })
     )
-    await runExplore({ query: 'db.cases.find()' })
+    await runExplore({ query: 'db.cw.cases.find()' })
 
     expect(logger.warn).toHaveBeenCalledExactlyOnceWith(
       'Could not run an Explore query in fg-gas-backend: Error: Response Error: 404'
@@ -366,11 +366,11 @@ describe('checkExploreQuery', () => {
       vocabulary
     })
 
-    expect(await checkExploreQuery('db.cases.find()')).toEqual({
+    expect(await checkExploreQuery('db.cw.cases.find()')).toEqual({
       result: { outcome: 'read', answer: { ok: true, source: 'cases' } },
       vocabulary
     })
-    expect(checkExplore).toHaveBeenCalledExactlyOnceWith('db.cases.find()')
+    expect(checkExplore).toHaveBeenCalledExactlyOnceWith('db.cw.cases.find()')
   })
 
   test('keeps the vocabulary a query that breaks the language carried', async () => {
@@ -382,7 +382,7 @@ describe('checkExploreQuery', () => {
       })
     )
 
-    expect(await checkExploreQuery('db.cases.find(')).toEqual({
+    expect(await checkExploreQuery('db.cw.cases.find(')).toEqual({
       result: {
         outcome: 'failed',
         failure: {

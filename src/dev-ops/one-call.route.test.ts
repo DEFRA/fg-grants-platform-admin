@@ -1490,27 +1490,6 @@ const shellPages: Row[] = [
     drawn: 'redirect'
   },
   {
-    name: 'the legacy Agreements page, drawn with the shell alone',
-    url: '/dev-ops/legacy-agreements',
-    gas: { [shellCall]: withShell() },
-    calls: [shellCall],
-    status: statusCodes.ok,
-    drawn: 'shell'
-  },
-  {
-    name: 'the legacy Agreements import',
-    method: 'POST',
-    url: '/dev-ops/legacy-agreements/import',
-    gas: {
-      'POST /agreements/legacy/{code}/import': {
-        body: { imported: 0, skipped: 0, failed: 0, agreements: [] }
-      }
-    },
-    calls: ['POST /agreements/legacy/{code}/import'],
-    status: statusCodes.seeOther,
-    drawn: 'redirect'
-  },
-  {
     name: 'the signed out page',
     url: '/dev-ops/signed-out',
     credentials: null,
@@ -1535,7 +1514,7 @@ const listsCall = 'POST /grant-admin/lists/query'
 const vocabulary = { sources: [] }
 
 const explored = {
-  source: { name: 'applications', noun: 'application' },
+  source: { name: 'gas.applications', noun: 'application' },
   mode: 'rows',
   read: 'windowed',
   columns: [
@@ -1562,7 +1541,7 @@ const explored = {
   }
 }
 
-const typedQuery = 'db.applications.find()'
+const typedQuery = 'db.gas.applications.find()'
 const notHeld = '0b6f3e2a-5c1d-4e8f-9a7b-2c3d4e5f6a7b'
 const exploreUrl = '/dev-ops/explore'
 const loadMore = { 'x-requested-with': 'gpa-load-more' }
@@ -1616,7 +1595,7 @@ const explore: Row[] = [
     name: 'a typed query GAS finds invalid, drawn from its check',
     method: 'POST',
     url: exploreUrl,
-    payload: { q: 'db.applications.find(' },
+    payload: { q: 'db.gas.applications.find(' },
     gas: {
       [exploreCall]: refusal(statusCodes.badRequest, {
         reason: 'QUERY_INVALID',
@@ -1632,7 +1611,7 @@ const explore: Row[] = [
     name: 'a typed query too long to check',
     method: 'POST',
     url: exploreUrl,
-    payload: { q: `db.applications.find({ x: '${'x'.repeat(4000)}' })` },
+    payload: { q: `db.gas.applications.find({ x: '${'x'.repeat(4000)}' })` },
     gas: { [vocabularyCall]: withShell(vocabulary) },
     calls: [vocabularyCall],
     status: statusCodes.badRequest,
@@ -1881,7 +1860,7 @@ describe('one call per request: explore', () => {
       'a run’s first window',
       false,
       (id) => ({
-        url: `${exploreUrl}?run=${id}`,
+        url: `${exploreUrl}?run=${id}&view=table`,
         gas: { [exploreCall]: withShell({ ...explored, vocabulary }) },
         calls: [exploreCall],
         status: statusCodes.ok,
@@ -1903,7 +1882,7 @@ describe('one call per request: explore', () => {
       'every window of a run through the one named, read in one call',
       true,
       (id) => ({
-        url: `${exploreUrl}?run=${id}&through=2`,
+        url: `${exploreUrl}?run=${id}&through=2&view=table`,
         gas: { [exploreCall]: withShell(joined) },
         calls: [exploreCall],
         status: statusCodes.ok,
@@ -1914,7 +1893,7 @@ describe('one call per request: explore', () => {
       'every window of a run, a later one stopped',
       true,
       (id) => ({
-        url: `${exploreUrl}?run=${id}&through=2`,
+        url: `${exploreUrl}?run=${id}&through=2&view=table`,
         gas: {
           [exploreCall]: withShell({
             ...joined,
@@ -1943,7 +1922,7 @@ describe('one call per request: explore', () => {
       (id) => ({
         method: 'POST',
         url: exploreUrl,
-        payload: { run: id, page: '2' },
+        payload: { run: id, page: '2', view: 'table' },
         extra: loadMore,
         gas: { [exploreCall]: withShell({ ...explored, vocabulary }) },
         calls: [exploreCall],

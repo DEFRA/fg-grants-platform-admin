@@ -317,17 +317,17 @@ describe('what the driver would change, as stored', () => {
         12,
         'p',
         Buffer.concat([
-          stringValue(Buffer.from('db.cases')),
+          stringValue(Buffer.from('db.cw.cases')),
           Buffer.from(hex, 'hex')
         ])
       )
     )
 
     expect(entriesOf(readDocument(stored))).toEqual([
-      ['p', { t: 'dbPointer', ns: 'db.cases', id: hex }]
+      ['p', { t: 'dbPointer', ns: 'db.cw.cases', id: hex }]
     ])
     expect(ejsonOf(stored)).toBe(
-      `{"p":{"$dbPointer":{"$ref":"db.cases","$id":{"$oid":"${hex}"}}}}`
+      `{"p":{"$dbPointer":{"$ref":"db.cw.cases","$id":{"$oid":"${hex}"}}}}`
     )
   })
 

@@ -74,7 +74,7 @@ describe('toListQuery', () => {
     'leaves out a search %s that names no ref',
     (search) => {
       expect(toListQuery(applications, look({ search }))).toContain(
-        'db.applications.find(\n  {},'
+        'db.gas.applications.find(\n  {},'
       )
     }
   )
@@ -102,9 +102,12 @@ describe('toListQuery', () => {
   })
 
   test.each([
-    [[], "{ service: 'GAS', status: 'DEAD_LETTER' }"],
-    [['inbox'], "{ service: 'GAS', box: 'inbox', status: 'DEAD_LETTER' }"],
-    [['outbox', 'inbox'], "{ service: 'GAS', status: 'DEAD_LETTER' }"]
+    [[], "db.gas.events.find(\n  { status: 'DEAD_LETTER' }"],
+    [
+      ['inbox'],
+      "db.gas.events.find(\n  { box: 'inbox', status: 'DEAD_LETTER' }"
+    ],
+    [['outbox', 'inbox'], "db.gas.events.find(\n  { status: 'DEAD_LETTER' }"]
   ])(
     'an Events page with %j picked names its box only when one queue is',
     (box, filter) => {
@@ -155,7 +158,7 @@ describe('toFoundRecord', () => {
     [
       '/dev-ops/applications/woodland/wmp-aa1-bb2',
       {
-        source: 'applications',
+        source: 'gas.applications',
         noun: 'application',
         paths: {
           code: 'code',
@@ -170,7 +173,7 @@ describe('toFoundRecord', () => {
     [
       '/dev-ops/cases/frps%20beta/CASE%2F1',
       {
-        source: 'cases',
+        source: 'cw.cases',
         noun: 'case',
         paths: {
           code: 'workflowCode',
@@ -194,7 +197,7 @@ describe('toLookup', () => {
   test('reads the record’s business name and SBI, saying which column holds each', () => {
     expect(toLookup(toFoundRecord('/dev-ops/cases/woodland/CASE-1')!)).toEqual({
       query:
-        "db.cases.find(\n  { workflowCode: 'woodland', caseRef: 'CASE-1' },\n  { business: '$payload.answers.applicant.business.name', sbi: '$payload.identifiers.sbi' }\n).limit(1)",
+        "db.cw.cases.find(\n  { workflowCode: 'woodland', caseRef: 'CASE-1' },\n  { business: '$payload.answers.applicant.business.name', sbi: '$payload.identifiers.sbi' }\n).limit(1)",
       columns: ['business', 'sbi']
     })
   })
@@ -205,7 +208,7 @@ describe('toExamples', () => {
 
   test('lists each recent Grassland application’s parcels by their IDs, as one phase holds them', () => {
     expect(findExample('grasslands-last-30-days', now)?.q).toBe(
-      "db.applications.find(\n  { code: 'grasslands', createdAt: { $gte: ISODate('2026-10-18') } },\n  { clientRef: 1, 'phases.answers.applicant.business.name': 1, parcels: '$phases.answers.parcels.parcelId' }\n)"
+      "db.gas.applications.find(\n  { code: 'grasslands', createdAt: { $gte: ISODate('2026-10-18') } },\n  { clientRef: 1, 'phases.answers.applicant.business.name': 1, parcels: '$phases.answers.parcels.parcelId' }\n)"
     )
   })
 })
@@ -213,7 +216,7 @@ describe('toExamples', () => {
 describe('findOthersItems', () => {
   test('counts the business’s cases by stage, the stage with most first', () => {
     expect(findOthersItem('cases-by-sbi')?.toQuery(' 200000002 ')).toBe(
-      "db.cases.aggregate([\n  { $match: { refs: 'sbi:200000002' } },\n  { $group: { _id: '$currentStage', cases: { $sum: 1 }, latest: { $max: '$createdAt' } } },\n  { $sort: { cases: -1 } }\n])"
+      "db.cw.cases.aggregate([\n  { $match: { refs: 'sbi:200000002' } },\n  { $group: { _id: '$currentStage', cases: { $sum: 1 }, latest: { $max: '$createdAt' } } },\n  { $sort: { cases: -1 } }\n])"
     )
   })
 })

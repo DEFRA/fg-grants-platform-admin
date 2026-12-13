@@ -22,10 +22,6 @@ import {
   downloadJsonRoute
 } from './routes/download-explore.route.ts'
 import { runExploreRoute, viewExploreRoute } from './routes/explore.route.ts'
-import {
-  importLegacyAgreementsRoute,
-  viewLegacyAgreementsRoute
-} from './routes/legacy-agreements.route.ts'
 import { viewOverviewRoute } from './routes/overview.route.ts'
 import { eventResultRoute } from './routes/event-result.route.ts'
 import { eventStatusRoute } from './routes/event-status.route.ts'
@@ -123,9 +119,7 @@ export const devOps = {
               reviewPayloadRoute,
               savePayloadRoute,
               ...accessTokenWriteRoutes,
-              saveTimesRoute,
-              viewLegacyAgreementsRoute,
-              importLegacyAgreementsRoute
+              saveTimesRoute
             ])
           )
         )

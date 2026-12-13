@@ -204,10 +204,71 @@ export function qeTokenize(s: string): QueryToken[] {
 
 const qeSource = (vocab: QueryVocabulary, name: string | undefined) =>
   vocab.sources.find((x) => x.name === name);
-const qeSourceOf = (vocab: QueryVocabulary, s: string) => {
-  const named = /\bdb\s*\.\s*(\w+)/.exec(s);
-  return named ? qeSource(vocab, named[1]) : vocab.sources[0];
+// Whether some source's name goes on past `prefix`: `gas` for gas.applications.
+const qeOpens = (vocab: QueryVocabulary, prefix: string) =>
+  vocab.sources.some((x) => x.name.startsWith(prefix + "."));
+type QeHead = { src: QuerySource | null; last: number; wrong: number };
+// The source the words after `db.` name, a word at a time with a dot between, as
+// the vocabulary's names go: db.<ns>.<name>, or a one-word name. `last` is the
+// index of its last word; `wrong`, where the words stop spelling one.
+function qeHead(vocab: QueryVocabulary, toks: QueryToken[], db = 0): QeHead {
+  let name = "",
+    j = db + 2;
+  for (;;) {
+    const t = toks[j];
+    if (t?.k !== "word") return { src: null, last: -1, wrong: j };
+    name = name ? name + "." + t.v : String(t.v);
+    const src = qeSource(vocab, name);
+    if (src) return { src, last: j, wrong: -1 };
+    if (!qeOpens(vocab, name)) return { src: null, last: -1, wrong: j };
+    if (toks[j + 1]?.k !== ".") return { src: null, last: -1, wrong: j + 1 };
+    j += 2;
+  }
+}
+const qeSourceOf = (vocab: QueryVocabulary, toks: QueryToken[]) => {
+  const code = toks.filter((t) => t.k !== "comment");
+  const db = code.findIndex(
+    (t, i) => t.k === "word" && t.v === "db" && code[i + 1]?.k === ".",
+  );
+  return db < 0
+    ? vocab.sources[0]
+    : (qeHead(vocab, code, db).src ?? undefined);
 };
+// The words after `db.`, each followed by its dot, as one name: "" for `db.`,
+// `gas` for `db.gas.`; null when the tokens are anything else.
+function qeTyped(toks: QueryToken[]): string | null {
+  if (toks[0]?.k !== "word" || toks[0].v !== "db" || toks[1]?.k !== ".")
+    return null;
+  if (toks.length % 2) return null;
+  const words: string[] = [];
+  for (let j = 2; j < toks.length; j += 2) {
+    if (toks[j].k !== "word" || toks[j + 1].k !== ".") return null;
+    words.push(String(toks[j].v));
+  }
+  return words.join(".");
+}
+// What may come next after `prefix.` (or after `db.` for ""): each source's
+// next word, a whole source's with its label, a namespace's with its sources.
+function qeBelow(vocab: QueryVocabulary, prefix: string): QuerySuggestion[] {
+  const under = new Map<string, QuerySource[]>();
+  const from = prefix ? prefix.length + 1 : 0;
+  for (const x of vocab.sources) {
+    if (prefix && !x.name.startsWith(prefix + ".")) continue;
+    const word = x.name.slice(from).split(".")[0];
+    under.set(word, [...(under.get(word) ?? []), x]);
+  }
+  return [...under].map(([word, list]) => {
+    const whole = list.find((x) => x.name.slice(from) === word);
+    return {
+      insert: word + ".",
+      label: word,
+      detail: whole
+        ? whole.detail
+        : qeList(list.map((x) => x.name.slice(from + word.length + 1))),
+      kind: "source",
+    };
+  });
+}
 const qeField = (src: QuerySource | undefined, name: string) =>
   src?.fields.find((f) => f.name === name);
 const qeKeyText = (name: string) =>
@@ -386,18 +447,21 @@ export function qeCheck(
         ".find({ … })",
     );
   if (toks[1]?.k !== ".") return at(toks[1], "Add . after db");
-  const coll = toks[2];
-  if (!coll || coll.k !== "word" || !qeSource(vocab, String(coll.v)))
-    return at(coll, "db." + qeList(vocab.sources.map((x) => x.name)));
-  const src = qeSource(vocab, String(coll.v))!;
+  const head = qeHead(vocab, toks);
+  if (!head.src)
+    return at(
+      toks[head.wrong],
+      "db." + qeList(vocab.sources.map((x) => x.name)),
+    );
+  const src = head.src;
   let problem: QueryProblem | null = null,
     calls = 0;
   qeWalk(toks, (t, top, i) => {
     if (problem) return;
     const prev = toks[i - 1];
-    if (t.k === "word" && prev?.k === "." && i > 2) {
-      const first = toks[i - 2]?.k === "word" && toks[i - 2] === coll;
-      const method = toks[4]?.v;
+    if (t.k === "word" && prev?.k === "." && i > head.last) {
+      const first = i === head.last + 2;
+      const method = toks[head.last + 2]?.v;
       if (
         first
           ? !qeMethods[String(t.v)]
@@ -465,8 +529,12 @@ export function qePaint(
   problem?: QueryProblem | null,
 ): QuerySegment[] {
   const toks = qeTokenize(s),
-    src = qeSourceOf(vocab, s),
+    src = qeSourceOf(vocab, toks),
     out: QuerySegment[] = [];
+  const code = toks.filter((t) => t.k !== "comment"),
+    head =
+      code[0]?.v === "db" && code[1]?.k === "." ? qeHead(vocab, code) : null,
+    named = new Set(head?.src ? code.slice(2, head.last + 1) : []);
   const aliases = new Set<number>(),
     aliasNames = new Set<string>(),
     keys = new Set<number>();
@@ -544,8 +612,8 @@ export function qePaint(
         /^(db|true|false|null|ISODate|ObjectId|Date|new)$/.test(w)
       )
         cls = "kw";
+      else if (named.has(t)) cls = "name";
       else if (prev?.k === "." && (qeMethods[w] || qeChained[w])) cls = "fn";
-      else if (prev?.k === "." && qeSource(vocab, w)) cls = "name";
       else if (next?.k === ":")
         cls =
           vocab.open ||
@@ -593,7 +661,10 @@ export function qeSuggest(
   }
   const prev = toks[toks.length - 1],
     prev2 = toks[toks.length - 2],
-    src = qeSourceOf(vocab, s);
+    src = qeSourceOf(vocab, qeTokenize(s)),
+    typed = qeTyped(toks),
+    opened = toks.findIndex((t) => t.k === "("),
+    method = opened > 0 ? toks[opened - 1].v : undefined;
   const fields = (
     suffix = "",
     keep: (f: QueryField) => boolean = () => true,
@@ -650,28 +721,12 @@ export function qeSuggest(
       ];
     return qeValueItems(f.values ?? [], partial);
   };
-  let out: QuerySuggestion[] = [];
-  const stack = qeWalk(toks),
-    top = stack[stack.length - 1];
-  if (!toks.length)
-    out = [
-      { insert: "db.", label: "db.", detail: "Start here", kind: "keyword" },
-    ];
-  else if (prev?.k === "." && prev2?.v === "db")
-    out = vocab.sources.map((x) => ({
-      insert: x.name + ".",
-      label: x.name,
-      detail: x.detail,
-      kind: "source",
-    }));
-  else if (
-    prev?.k === "." &&
-    prev2?.k === "word" &&
-    qeSource(vocab, String(prev2.v))
-  )
-    out = keys(qeMethods, "", "method").map((x) =>
+  const methods = (dot: string): QuerySuggestion[] =>
+    keys(qeMethods, "", "method").map((x) =>
       Object.assign(x, {
+        label: dot + x.label,
         insert:
+          dot +
           x.label +
           (x.label === "aggregate"
             ? "(["
@@ -680,7 +735,16 @@ export function qeSuggest(
               : "({ "),
       }),
     );
-  else if (prev?.k === "." && prev2?.k === ")" && toks[4]?.v === "find")
+  let out: QuerySuggestion[] = [];
+  const stack = qeWalk(toks),
+    top = stack[stack.length - 1];
+  if (!toks.length)
+    out = [
+      { insert: "db.", label: "db.", detail: "Start here", kind: "keyword" },
+    ];
+  else if (typed !== null)
+    out = qeSource(vocab, typed) ? methods("") : qeBelow(vocab, typed);
+  else if (prev?.k === "." && prev2?.k === ")" && method === "find")
     out = [
       {
         insert: "sort({ ",
@@ -690,7 +754,7 @@ export function qeSuggest(
       },
       { insert: "limit(", label: "limit", detail: "how many", kind: "method" },
     ];
-  else if (prev?.k === ")" && !stack.length && toks[4]?.v === "find")
+  else if (prev?.k === ")" && !stack.length && method === "find")
     out = [
       { insert: ".", label: ".", detail: "sort or limit", kind: "keyword" },
     ];
@@ -1012,28 +1076,17 @@ export function qeSuggest(
     out[0].label.toLowerCase().replace(/^'?\$?/, "") === p
   )
     out = [];
-  if (
-    !out.length &&
-    last?.k === "word" &&
-    last.end === caret &&
-    prev?.k === "." &&
-    prev2?.v === "db" &&
-    qeSource(vocab, String(last.v))
-  )
+  const whole =
+    typed !== null && last?.k === "word" && last.end === caret
+      ? (typed ? typed + "." : "") + last.v
+      : null;
+  if (!out.length && whole !== null && (qeSource(vocab, whole) || qeOpens(vocab, whole)))
     return {
-      items: keys(qeMethods, "", "method").map((x) =>
-        Object.assign(x, {
-          label: "." + x.label,
-          insert:
-            "." +
-            x.label +
-            (x.label === "aggregate"
-              ? "(["
-              : x.label === "distinct"
-                ? "('"
-                : "({ "),
-        }),
-      ),
+      items: qeSource(vocab, whole)
+        ? methods(".")
+        : qeBelow(vocab, whole).map((x) =>
+            Object.assign(x, { insert: "." + x.insert, label: "." + x.label }),
+          ),
       from: caret,
       to: caret,
       values: null,

@@ -17,6 +17,7 @@ import type {
   ExplorePageData,
   ExploreView
 } from '../use-cases/explore-page.ts'
+import { defaultView } from '../use-cases/explore-page.ts'
 import type { ExploreOpened } from '../use-cases/run-explore.use-case.ts'
 import { queryMax, toExamples } from '../use-cases/explore-queries.ts'
 import { toIdText } from './explore-bson.ts'
@@ -66,14 +67,18 @@ export const postedMax = queryMax * 4
 
 export const exploreJsonPath = `${devOpsPath}/explore.json`
 
-/** How the results are shown, said in the address only when it isn't the Table. */
-const toViewParam = (view: ExploreView = 'table'): string =>
-  view === 'documents' ? '&view=documents' : ''
+/** A run's view, documents when it names none. */
+const isDocuments = ({ view }: { view?: ExploreView }): boolean =>
+  (view ?? defaultView) === 'documents'
+
+/** How the results are shown, said in the address only when it isn't documents, the default. */
+const toViewParam = (view: ExploreView = defaultView): string =>
+  view === defaultView ? '' : `&view=${view}`
 
 export const toRunHref = (
   id: string,
   page = 1,
-  view: ExploreView = 'table'
+  view: ExploreView = defaultView
 ): string =>
   page > 1
     ? `${explorePath}?run=${encodeURIComponent(id)}&page=${page}${toViewParam(view)}`
@@ -83,15 +88,15 @@ export const toRunHref = (
 export const toRestoreHref = (
   id: string,
   through: number,
-  view: ExploreView = 'table'
+  view: ExploreView = defaultView
 ): string =>
   through > 1
     ? `${explorePath}?run=${encodeURIComponent(id)}&through=${Math.min(through, restoreMax)}${toViewParam(view)}`
     : toRunHref(id, 1, view)
 
 /** The editor with nothing run, in the view it was left in. */
-const toStartHref = (view: ExploreView = 'table'): string =>
-  view === 'documents' ? `${explorePath}?view=documents` : explorePath
+const toStartHref = (view: ExploreView = defaultView): string =>
+  view === defaultView ? explorePath : `${explorePath}?view=${view}`
 
 /** Set when a way in holds a new run, and taken by the next GET: only the Run's own landing has it, not a reload. */
 export const exploreArrivalKey = 'exploreArrival'
@@ -164,7 +169,11 @@ export interface SkippedNote {
 /** Keep looking posts the run and the window it reads; nothing of the query goes with it. */
 export interface KeepLookingForm {
   action: string
-  fields: { run: string; page: string; view?: Exclude<ExploreView, 'table'> }
+  fields: {
+    run: string
+    page: string
+    view?: Exclude<ExploreView, 'documents'>
+  }
   /** The same fields, as a form's hidden fields. */
   hidden: HiddenField[]
 }
@@ -467,8 +476,12 @@ const toColumns = (columns: ExploreColumn[]): ExploreColumnModel[] =>
     ...(isId(column) ? { mono: true as const } : {})
   }))
 
+/** Its records, in the plural: the source's name past its namespace, `applications` of `gas.applications`. */
+const pluralOf = ({ name }: ExploreSource): string =>
+  name.slice(name.lastIndexOf('.') + 1)
+
 const toNoun = (source: ExploreSource, n: number): string =>
-  n === 1 ? source.noun : source.name
+  n === 1 ? source.noun : pluralOf(source)
 
 /** Unwound rows are counted as rows, not as the records they came from. */
 const toRowNoun = ({ source, unwound }: ExploreAnswer, n: number): string => {
@@ -578,7 +591,7 @@ const toNote = ({ skipped }: Window, run: Run): SkippedNote | null => {
     return null
   }
 
-  const back = run.view === 'documents' ? null : toWindowRestore(run, run.page)
+  const back = isDocuments(run) ? null : toWindowRestore(run, run.page)
   const they = skipped.length === 1 ? 'it' : 'they'
 
   return {
@@ -587,12 +600,12 @@ const toNote = ({ skipped }: Window, run: Run): SkippedNote | null => {
   }
 }
 
-/** In Documents, the next window is drawn as documents too. */
+/** In the Table, the next window is drawn as a table too. */
 const toKeepLooking = ({ id, page, view }: Run): KeepLookingForm => {
   const fields = {
     run: id,
     page: String(page + 1),
-    ...(view === 'documents' ? { view } : {})
+    ...(view === 'table' ? { view } : {})
   }
 
   return {
@@ -702,7 +715,7 @@ const toTableShownNote = (
   { rows: [row], source }: ExploreAnswer,
   { shown, view }: Run
 ): string | null =>
-  shown && view !== 'documents' && row ? toShownNote(row, source.noun) : null
+  shown && view === 'table' && row ? toShownNote(row, source.noun) : null
 
 /** Show it reads one record by its `_id`: none back means it was deleted since the query found it. */
 const toGone = ({ noun }: ExploreSource) => ({
@@ -741,7 +754,7 @@ const toNotFound = ({ source, window }: ExploreAnswer, run: Run) => {
       }
     : {
         title: nothingMatches,
-        text: `No ${source.name} have these values.`,
+        text: `No ${pluralOf(source)} have these values.`,
         icon: 'search'
       }
 }
@@ -804,7 +817,7 @@ const downloadForms: Record<ExploreView, Omit<DownloadForm, 'run'>> = {
 
 /** The results bar's switch and download, and both downloads' forms, a Documents note offering Download JSON too. */
 const toBar = (run: Run) => {
-  const view = run.view ?? 'table'
+  const view = run.view ?? defaultView
 
   return {
     view,
@@ -820,14 +833,14 @@ const toBar = (run: Run) => {
 /** The switch: this page's own address, the window or windows it shows, in each view. */
 const toViews = (run: Run): ExploreViewOption[] => [
   {
-    text: 'Table',
-    value: 'table',
-    href: toSelfHref({ ...run, view: 'table' })
-  },
-  {
     text: 'Documents',
     value: 'documents',
     href: toSelfHref({ ...run, view: 'documents' })
+  },
+  {
+    text: 'Table',
+    value: 'table',
+    href: toSelfHref({ ...run, view: 'table' })
   }
 ]
 
@@ -904,7 +917,7 @@ const toResults = (
   const { columns } = answer
 
   return {
-    label: capitalise(answer.source.name),
+    label: capitalise(pluralOf(answer.source)),
     count: toRunCount(answer, run, previous),
     arrived,
     ...toBar(run),
@@ -917,7 +930,7 @@ const toResults = (
     ...(shownRows.rows.length || shownRows.documents.length || inPlace
       ? { empty: null, footer }
       : toNothingShown(answer, run, footer)),
-    noun: answer.source.name
+    noun: pluralOf(answer.source)
   }
 }
 
@@ -937,7 +950,7 @@ const toShownRows = (
     toRowModel(answer, run, row, n, about)
   )
 
-  if (run.view !== 'documents') {
+  if (!isDocuments(run)) {
     return { rows: rows.map(({ model }) => model), documents: [] }
   }
 
@@ -1017,7 +1030,7 @@ const isSaidInFooter = (failure: ExploreFailure): boolean =>
 const toLoadFailed = (
   source: ExploreSource,
   run: Run,
-  text = `Couldn’t load more ${source.name}.`,
+  text = `Couldn’t load more ${pluralOf(source)}.`,
   retryHref = toSelfHref(run)
 ): ExploreFooter => ({ state: 'error', text, retryHref })
 
@@ -1050,7 +1063,7 @@ const toLaterWindowFailure = (
   run: Run,
   footer: ExploreFooter
 ): ExploreResults => ({
-  label: capitalise(source.name),
+  label: capitalise(pluralOf(source)),
   count: null,
   arrived: false,
   ...toBar(run),
@@ -1063,7 +1076,7 @@ const toLaterWindowFailure = (
   shownNote: null,
   empty: null,
   footer,
-  noun: source.name
+  noun: pluralOf(source)
 })
 
 type Outcome = Pick<ExplorePage, 'alert' | 'results'> & {
@@ -1136,8 +1149,8 @@ const toOutcome = (input: ExplorePageInput): Outcome => {
     : toFailed(input, result.failure)
 }
 
-const toEditorHidden = (view: ExploreView = 'table'): HiddenField[] =>
-  view === 'documents' ? [{ name: 'view', value: view }] : []
+const toEditorHidden = (view: ExploreView = defaultView): HiddenField[] =>
+  view === defaultView ? [] : [{ name: 'view', value: view }]
 
 export const toExplorePage = (input: ExplorePageInput): ExplorePage => {
   const { alert, results, error } = toOutcome(input)
@@ -1183,7 +1196,7 @@ const readAnswerOf = ({ result }: ExplorePageInput): ExploreAnswer | null =>
   result?.outcome === 'read' ? result.answer : null
 
 const isDocumentsRun = (run: Run | null): run is Run =>
-  run?.view === 'documents'
+  run !== null && isDocuments(run)
 
 const checkOf = (run: Run) => (run.shown ? toMalformedShown : toMalformedList)
 

@@ -34,7 +34,7 @@ const base64 = (document: object): string =>
 const idOf = (id: unknown) => base64({ _id: id })
 
 const header: ExploreStreamHeader = {
-  source: { name: 'applications', noun: 'application' },
+  source: { name: 'gas.applications', noun: 'application' },
   download: { rows: 5000 }
 }
 
@@ -325,10 +325,11 @@ describe('toJsonFile', () => {
     expect(await parsed(linesOf([end()]))).toHaveLength(1)
   })
 
-  test('names the file by its source', () => {
-    expect(toJsonFilename({ name: 'applications', noun: 'application' })).toBe(
-      'explore-applications.json'
-    )
+  test.each([
+    ['gas.applications', 'explore-gas-applications.json'],
+    ['applications', 'explore-applications.json']
+  ])('names the file by its source, %s', (name, filename) => {
+    expect(toJsonFilename({ name, noun: 'application' })).toBe(filename)
   })
 })
 

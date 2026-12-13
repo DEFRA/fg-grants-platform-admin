@@ -304,14 +304,14 @@ const toJoined = (
   }
 }
 
-/** An event's service and box as a line; a version's or payment's record as a printout of its own. */
+/** A version's or payment's record as a printout of its own; an event's service and box print nothing, as the source already says it. */
 const toContext = (
   context: ExploreContext | null | undefined,
   { open, number }: { open: ExploreOpen | null; number: number }
 ): Joined =>
   contextOf(context, {
     none: () => noJoin,
-    box: ({ service, box }) => ({ ...noJoin, context: `${service} ${box}` }),
+    box: () => noJoin,
     definition: (definition) =>
       toJoined(definition, {
         title: definitionTitle(open),

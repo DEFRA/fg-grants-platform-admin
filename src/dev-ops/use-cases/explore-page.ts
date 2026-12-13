@@ -11,6 +11,9 @@ import type { ExploreOwner, HeldPage, RecentQuery } from './held-runs.ts'
 /** How a run's results are shown: a cell a value, or each row's document as stored. */
 export type ExploreView = 'table' | 'documents'
 
+/** Results open as documents, the JSON view, unless the Table is asked for. */
+export const defaultView: ExploreView = 'documents'
+
 /** What Documents asks GAS to print: each record's start, or a Show it run's one document whole. */
 const documentsAsked = (shown: boolean) =>
   shown ? { documents: true } : { starts: true }
@@ -67,7 +70,7 @@ export interface ExploreAsker {
 export const toEditor = (
   q: string,
   notice: ExploreNotice | null = null,
-  view: ExploreView = 'table'
+  view: ExploreView = defaultView
 ): ExploreShown => ({
   q,
   run: null,

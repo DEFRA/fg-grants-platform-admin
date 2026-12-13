@@ -39,10 +39,18 @@ const id = '0b6f3e2a-5c1d-4e8f-9a7b-2c3d4e5f6a7b'
 
 const runHref = `/dev-ops/explore?run=${id}`
 
+/** The same address in the Table, which an address names: Documents are the default. */
+const inTable = (href: string): string => {
+  const [path, hash] = href.split('#')
+  const shown = `${path}${path.includes('?') ? '&' : '?'}view=table`
+
+  return hash === undefined ? shown : `${shown}#${hash}`
+}
+
 const applications = (
   overrides: Partial<ExploreAnswer> = {}
 ): ExploreAnswer => ({
-  source: { name: 'applications', noun: 'application' },
+  source: { name: 'gas.applications', noun: 'application' },
   mode: 'rows',
   read: 'exact',
   columns: [
@@ -80,7 +88,7 @@ const applications = (
 const vocabulary: Vocabulary = {
   sources: [
     {
-      name: 'applications',
+      name: 'gas.applications',
       label: 'Applications, in the Grant Application Service',
       time: 'createdAt',
       paths: [
@@ -132,7 +140,7 @@ const skippedRecord = (ref: string, hex: string) => ({
   id: Buffer.from(BSON.serialize({ _id: new ObjectId(hex) })).toString('base64')
 })
 const typed =
-  "db.applications.find(\n  { grant: 'woodland' },\n  { ref: 1, grant: 1, status: 1, created: 1 }\n)"
+  "db.gas.applications.find(\n  { grant: 'woodland' },\n  { ref: 1, grant: 1, status: 1, created: 1 }\n)"
 
 const read = (answer: ExploreAnswer): Explored<ExploreAnswer> => ({
   outcome: 'read',
@@ -147,7 +155,7 @@ const failed = (failure: ExploreFailure): Explored<ExploreAnswer> => ({
 const editorPage = (
   overrides: Partial<ExplorePageData> = {}
 ): ExplorePageData => ({
-  q: 'db.applications.find()',
+  q: 'db.gas.applications.find()',
   run: null,
   result: null,
   previous: null,
@@ -161,7 +169,12 @@ const runPage = (
   result: Explored<ExploreAnswer>,
   overrides: Partial<ExplorePageData> = {}
 ): ExplorePageData =>
-  editorPage({ q: typed, run: { id, page: 1 }, result, ...overrides })
+  editorPage({
+    q: typed,
+    run: { id, page: 1, view: 'table' as const },
+    result,
+    ...overrides
+  })
 
 /** What the GET's use case answers with, as a page. */
 const showing = (page: ExplorePageData) => {
@@ -295,11 +308,11 @@ describe('Explore, first opened', () => {
       owner: expect.objectContaining({ user: credentials.user.id }),
       run: null,
       page: 1,
-      view: 'table'
+      view: 'documents'
     })
     expect(textOf($, 'explore-title')).toBe('Explore')
     expect($('title').text()).toBe('Explore – Grants Platform')
-    expect($('#q').val()).toBe('db.applications.find()')
+    expect($('#q').val()).toBe('db.gas.applications.find()')
     expect(by($, 'explore-results')).toHaveLength(0)
   })
 })
@@ -326,7 +339,7 @@ describe('the editor', () => {
     expect(vocabularyOf($)).toEqual({
       sources: [
         {
-          name: 'applications',
+          name: 'gas.applications',
           detail: 'Applications, in the Grant Application Service',
           fields: [
             { name: 'clientRef', detail: 'Text, indexed' },
@@ -439,42 +452,42 @@ describe('running a typed query', () => {
 
     expect(runExploreUseCase).toHaveBeenCalledExactlyOnceWith({
       owner: expect.objectContaining({ user: credentials.user.id }),
-      wayIn: { kind: 'typed', q: typed, view: 'table' }
+      wayIn: { kind: 'typed', q: typed, view: 'documents' }
     })
     expect(posted.statusCode).toBe(statusCodes.seeOther)
     expect(posted.location).toBe(runHref)
     expect(posted.location).toMatch(runId)
   })
 
-  test('lands a Run made after Start again in Documents, the editor’s form posting its view', async () => {
-    showing(editorPage({ view: 'documents' }))
+  test('lands a Run made after Start again in the Table, the editor’s form posting its view', async () => {
+    showing(editorPage({ view: 'table' }))
 
-    const { $ } = await view('/dev-ops/explore?view=documents')
+    const { $ } = await view('/dev-ops/explore?view=table')
 
     expect(viewExploreUseCase).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({ run: null, view: 'documents' })
+      expect.objectContaining({ run: null, view: 'table' })
     )
     expect(
       by($, 'explore-form')
         .find('input[type="hidden"]')
         .map((_, input) => [[$(input).attr('name'), $(input).val()]])
         .get()
-    ).toEqual([['view', 'documents']])
+    ).toEqual([['view', 'table']])
 
     vi.mocked(runExploreUseCase).mockResolvedValue({
       kind: 'held',
       id,
-      view: 'documents'
+      view: 'table'
     })
 
-    const posted = await post({ q: typed, view: 'documents' })
+    const posted = await post({ q: typed, view: 'table' })
 
-    expect(wayInOf()).toEqual({ kind: 'typed', q: typed, view: 'documents' })
+    expect(wayInOf()).toEqual({ kind: 'typed', q: typed, view: 'table' })
     expect(posted.statusCode).toBe(statusCodes.seeOther)
-    expect(posted.location).toBe(`${runHref}&view=documents`)
+    expect(posted.location).toBe(`${runHref}&view=table`)
   })
 
-  test('posts no view from an editor opened in the Table', async () => {
+  test('posts no view from an editor opened in Documents', async () => {
     showing(editorPage())
 
     const { $ } = await view()
@@ -483,8 +496,8 @@ describe('running a typed query', () => {
   })
 
   test.each([
-    ['a Show it', { run: id, show: 'AAAA', result: '1', view: 'documents' }],
-    ['a list’s Open in Explore', { from: 'x', view: 'documents' }]
+    ['a Show it', { run: id, show: 'AAAA', result: '1', view: 'table' }],
+    ['a list’s Open in Explore', { from: 'x', view: 'table' }]
   ])('refuses a view on %s', async (_, payload) => {
     const { statusCode } = await post(payload)
 
@@ -498,7 +511,7 @@ describe('running a typed query', () => {
     expect(wayInOf()).toEqual({
       kind: 'typed',
       q: typed.replaceAll('\n', '\r\n'),
-      view: 'table'
+      view: 'documents'
     })
   })
 
@@ -509,7 +522,7 @@ describe('running a typed query', () => {
       owner: expect.objectContaining({ user: credentials.user.id }),
       run: id,
       page: 1,
-      view: 'table'
+      view: 'documents'
     })
     expect(statusCode).toBe(statusCodes.ok)
     expect($('#q').val()).toBe(typed)
@@ -566,7 +579,7 @@ describe('running a typed query', () => {
 
     expect(by($, 'explore-row').attr('id')).toBe('row-1-1')
     expect(by($, 'explore-row').find('a').attr('href')).toBe(
-      `/dev-ops/applications/woodland/wmp-aa1-bb2?back=${encodeURIComponent(`${runHref}#row-1-1`)}`
+      `/dev-ops/applications/woodland/wmp-aa1-bb2?back=${encodeURIComponent(inTable(`${runHref}#row-1-1`))}`
     )
   })
 
@@ -662,7 +675,7 @@ describe('running a typed query', () => {
       at: 25,
       end: 31
     }
-    const q = 'db.applications.find({ colour: 1 })'
+    const q = 'db.gas.applications.find({ colour: 1 })'
 
     answering(editorPage({ q, result: failed({ kind: 'invalid', error }) }))
 
@@ -681,7 +694,7 @@ describe('running a typed query', () => {
   })
 
   test('says a query over 4,000 characters at the field, from where it goes over', async () => {
-    const q = `db.applications.find({ business: '${'x'.repeat(4000)}' })`
+    const q = `db.gas.applications.find({ business: '${'x'.repeat(4000)}' })`
     const error = {
       message: 'Shorten the query to 4,000 characters or fewer.',
       at: 4000,
@@ -692,7 +705,7 @@ describe('running a typed query', () => {
 
     const { $, statusCode } = await post({ q })
 
-    expect(wayInOf()).toEqual({ kind: 'typed', q, view: 'table' })
+    expect(wayInOf()).toEqual({ kind: 'typed', q, view: 'documents' })
     expect(statusCode).toBe(statusCodes.badRequest)
     expect(
       JSON.parse($('gpa-query-editor').attr('data-error') ?? '{}')
@@ -890,12 +903,12 @@ describe('the page’s layout', () => {
             })
           ),
           {
-            run: { id, page: 2 },
+            run: { id, page: 2, view: 'table' as const },
             previous: {
               positions: 'after-first',
               end: false,
               found: 1,
-              source: { name: 'applications', noun: 'application' }
+              source: { name: 'gas.applications', noun: 'application' }
             }
           }
         )
@@ -1159,7 +1172,7 @@ describe('the table’s columns', () => {
     expect(link.hasClass('is-plain')).toBe(true)
     expect(link.hasClass('gpa-mono')).toBe(true)
     expect(link.attr('href')).toBe(
-      `/dev-ops/applications/woodland/wmp-aa1-bb2?back=${encodeURIComponent(`${runHref}#row-1-1`)}`
+      `/dev-ops/applications/woodland/wmp-aa1-bb2?back=${encodeURIComponent(inTable(`${runHref}#row-1-1`))}`
     )
   })
 
@@ -1692,7 +1705,7 @@ describe('a windowed run', () => {
     expect(keepLookingOf($)).toEqual({
       method: 'post',
       action: '/dev-ops/explore',
-      fields: { run: id, page: '2' }
+      fields: { run: id, page: '2', view: 'table' }
     })
     expect(by($, 'explore-footer').find('[type="submit"]')).toHaveLength(1)
   })
@@ -1711,7 +1724,7 @@ describe('a windowed run', () => {
       run: id,
       page: 2,
       inPlace: false,
-      view: 'table'
+      view: 'documents'
     })
     expect(next.statusCode).toBe(statusCodes.seeOther)
     expect(next.location).toBe(`${runHref}&page=2`)
@@ -1722,7 +1735,7 @@ describe('a windowed run', () => {
       runPage(
         read(windowed({ to: null, end: true, positions: null, skipped: [] })),
         {
-          run: { id, page: 2 }
+          run: { id, page: 2, view: 'table' as const }
         }
       )
     )
@@ -1736,7 +1749,7 @@ describe('a windowed run', () => {
       run: id,
       page: 2,
       inPlace: true,
-      view: 'table'
+      view: 'documents'
     })
     expect(next.statusCode).toBe(statusCodes.ok)
     expect(next.location).toBeUndefined()
@@ -1757,12 +1770,12 @@ describe('a windowed run', () => {
         runPage(
           read(windowed({ to, end: false, positions: 'q', skipped: [] }, [])),
           {
-            run: { id, page: 2 },
+            run: { id, page: 2, view: 'table' as const },
             previous: {
               positions: 'p',
               end: false,
               found: 1,
-              source: { name: 'applications', noun: 'application' }
+              source: { name: 'gas.applications', noun: 'application' }
             }
           }
         )
@@ -1779,7 +1792,11 @@ describe('a windowed run', () => {
       expect(rowsOf($)).toHaveLength(0)
       expect(by($, 'explore-empty')).toHaveLength(0)
       expect(textOf($, 'explore-footer')).toBe(text)
-      expect(keepLookingOf($).fields).toEqual({ run: id, page: '3' })
+      expect(keepLookingOf($).fields).toEqual({
+        run: id,
+        page: '3',
+        view: 'table'
+      })
       expect($('gpa-load-more')).toHaveLength(1)
     }
   )
@@ -1791,15 +1808,12 @@ describe('a windowed run', () => {
       view: 'documents'
     })
 
-    const next = await post(
-      { run: id, page: '2', view: 'documents' },
-      '',
-      '/dev-ops/explore',
-      { 'x-requested-with': 'gpa-load-more' }
-    )
+    const next = await post({ run: id, page: '2' }, '', '/dev-ops/explore', {
+      'x-requested-with': 'gpa-load-more'
+    })
 
     expect(next.statusCode).toBe(statusCodes.conflict)
-    expect(next.location).toBe(`${runHref}&view=documents`)
+    expect(next.location).toBe(runHref)
     expect(next.payload).toBe('')
   })
 
@@ -1818,12 +1832,12 @@ describe('a windowed run', () => {
           )
         ),
         {
-          run: { id, page: 2 },
+          run: { id, page: 2, view: 'table' as const },
           previous: {
             positions: 'after-first',
             end: false,
             found: 1,
-            source: { name: 'applications', noun: 'application' }
+            source: { name: 'gas.applications', noun: 'application' }
           }
         }
       )
@@ -1859,7 +1873,7 @@ describe('a windowed run', () => {
       const { statusCode, location } = await request()
 
       expect(statusCode).toBe(statusCodes.seeOther)
-      expect(location).toBe(runHref)
+      expect(location).toBe(`${runHref}&view=table`)
     }
   )
 
@@ -1877,7 +1891,11 @@ describe('a windowed run', () => {
   ])(
     'stops at the last window a run can read, saying %s, with no Keep looking',
     async (_, window, text) => {
-      showing(runPage(read(windowed(window)), { run: { id, page: 1000 } }))
+      showing(
+        runPage(read(windowed(window)), {
+          run: { id, page: 1000, view: 'table' as const }
+        })
+      )
 
       const { $ } = await view(`${runHref}&page=1000`)
 
@@ -1894,7 +1912,7 @@ describe('a windowed run', () => {
           windowed({ to: null, end: false, positions: 'p', skipped: [] }, [])
         ),
         {
-          run: { id, page: 1000 }
+          run: { id, page: 1000, view: 'table' as const }
         }
       )
     )
@@ -1918,13 +1936,17 @@ describe('a windowed run', () => {
             skipped: []
           })
         ),
-        { run: { id, page: 999 } }
+        { run: { id, page: 999, view: 'table' as const } }
       )
     )
 
     const { $ } = await view(`${runHref}&page=999`)
 
-    expect(keepLookingOf($).fields).toEqual({ run: id, page: '1000' })
+    expect(keepLookingOf($).fields).toEqual({
+      run: id,
+      page: '1000',
+      view: 'table'
+    })
   })
 
   test('asks the use case for the window an address names', async () => {
@@ -1934,7 +1956,7 @@ describe('a windowed run', () => {
       owner: expect.objectContaining({ user: credentials.user.id }),
       run: id,
       page: 3,
-      view: 'table'
+      view: 'documents'
     })
   })
 
@@ -1959,7 +1981,7 @@ describe('a windowed run', () => {
     )
     expect(link.attr('aria-label')).toBe('Open application wmp-big-1')
     expect(link.attr('href')).toBe(
-      `/dev-ops/applications/woodland/wmp-big-1?back=${encodeURIComponent(runHref)}`
+      `/dev-ops/applications/woodland/wmp-big-1?back=${encodeURIComponent(inTable(runHref))}`
     )
   })
 
@@ -1999,7 +2021,7 @@ describe('a windowed run', () => {
         positions: null,
         skipped: [skippedRecord('wmp-big-1', oid1)]
       }),
-      { run: { id, page: 2, through: 2 } }
+      { run: { id, page: 2, through: 2, view: 'table' as const } }
     )
 
     expect(textOf($, 'explore-footer')).toBe(
@@ -2016,7 +2038,11 @@ describe('a windowed run', () => {
     expect(textOf($, 'explore-empty')).toBe(
       'Nothing matches Nothing in the records read so far. Keep looking to go further back. Keep looking'
     )
-    expect(emptyKeepLookingOf($).fields).toEqual({ run: id, page: '2' })
+    expect(emptyKeepLookingOf($).fields).toEqual({
+      run: id,
+      page: '2',
+      view: 'table'
+    })
   })
 
   test('says the records too large to search in the empty state when a window read nothing to say how far back it got', async () => {
@@ -2062,7 +2088,7 @@ describe('a windowed run', () => {
     expect(emptyKeepLookingOf($)).toEqual({
       method: 'post',
       action: '/dev-ops/explore',
-      fields: { run: id, page: '2' }
+      fields: { run: id, page: '2', view: 'table' }
     })
     expect(textOf($, 'explore-footer')).toBe(
       'Searched back to 1 Oct 2026 00:00.'
@@ -2086,12 +2112,12 @@ describe('a windowed run', () => {
           )
         ),
         {
-          run: { id, page: 2 },
+          run: { id, page: 2, view: 'table' as const },
           previous: {
             positions: 'p',
             end: false,
             found: 0,
-            source: { name: 'applications', noun: 'application' }
+            source: { name: 'gas.applications', noun: 'application' }
           }
         }
       )
@@ -2102,7 +2128,11 @@ describe('a windowed run', () => {
     expect(rowsOf($)).toHaveLength(1)
     expect(by($, 'explore-empty')).toHaveLength(0)
     expect(textOf($, 'explore-table')).not.toContain('Nothing matches')
-    expect(keepLookingOf($).fields).toEqual({ run: id, page: '3' })
+    expect(keepLookingOf($).fields).toEqual({
+      run: id,
+      page: '3',
+      view: 'table'
+    })
   })
 
   test('says nothing has these values once every window read none, with no Keep looking', async () => {
@@ -2112,7 +2142,7 @@ describe('a windowed run', () => {
           windowed({ to: null, end: true, positions: null, skipped: [] }, [])
         ),
         {
-          run: { id, page: 2 }
+          run: { id, page: 2, view: 'table' as const }
         }
       )
     )
@@ -2135,12 +2165,12 @@ describe('a windowed run', () => {
           failure: { kind: 'no-answer' }
         }),
         {
-          run: { id, page: 2 },
+          run: { id, page: 2, view: 'table' as const },
           previous: {
             positions: 'after-first',
             end: false,
             found: 1,
-            source: { name: 'applications', noun: 'application' }
+            source: { name: 'gas.applications', noun: 'application' }
           }
         }
       )
@@ -2153,7 +2183,7 @@ describe('a windowed run', () => {
       'Couldn’t load more applications. Try again'
     )
     expect(by(next.$, 'explore-footer').find('a').attr('href')).toBe(
-      `${runHref}&page=2`
+      inTable(`${runHref}&page=2`)
     )
   })
 })
@@ -2205,7 +2235,11 @@ describe('the count’s focus', () => {
   test('is not put on the count of another run than the one a Run held', async () => {
     const posted = await post({ q: typed })
 
-    showing(runPage(read(applications()), { run: { id: other, page: 1 } }))
+    showing(
+      runPage(read(applications()), {
+        run: { id: other, page: 1, view: 'table' as const }
+      })
+    )
 
     expect(
       focused((await view(`/dev-ops/explore?run=${other}`, posted.cookie)).$)
@@ -2215,7 +2249,7 @@ describe('the count’s focus', () => {
   test('is not put on the count of a later window, in place or without script', async () => {
     const page2 = runPage(
       read(windowed({ to: null, end: true, positions: null, skipped: [] })),
-      { run: { id, page: 2 } }
+      { run: { id, page: 2, view: 'table' as const } }
     )
     const posted = await post({ q: typed })
 
@@ -2246,7 +2280,7 @@ describe('the count’s focus', () => {
     vi.mocked(restoreExploreUseCase).mockResolvedValue({
       kind: 'page',
       page: runPage(read(applications()), {
-        run: { id, page: 2, through: 2 }
+        run: { id, page: 2, through: 2, view: 'table' as const }
       })
     })
 
@@ -2270,25 +2304,25 @@ describe('drawing every window again', () => {
   test.each([
     [
       'the first',
-      { run: { id, page: 1 } },
+      { run: { id, page: 1, view: 'table' as const } },
       { to: '2026-10-01T00:00:00.000Z', end: false, positions: 'p' },
       runHref
     ],
     [
       'a later one',
-      { run: { id, page: 3 } },
+      { run: { id, page: 3, view: 'table' as const } },
       { to: '2026-10-01T00:00:00.000Z', end: false, positions: 'p' },
       `${runHref}&through=3`
     ],
     [
       'one with no time',
-      { run: { id, page: 2 } },
+      { run: { id, page: 2, view: 'table' as const } },
       { to: null, end: false, positions: 'p' },
       `${runHref}&through=2`
     ],
     [
       'the last',
-      { run: { id, page: 2 } },
+      { run: { id, page: 2, view: 'table' as const } },
       { to: null, end: true, positions: null },
       `${runHref}&through=2`
     ]
@@ -2299,7 +2333,7 @@ describe('drawing every window again', () => {
 
       const { $ } = await view(runHref)
 
-      expect(restoreOf($)).toBe(href)
+      expect(restoreOf($)).toBe(inTable(href))
       expect(new URL(href, 'http://x').searchParams.toString()).toMatch(
         /^run=[0-9a-f-]+(&through=\d+)?$/
       )
@@ -2317,18 +2351,22 @@ describe('drawing every window again', () => {
         runPage(
           read(windowed({ to: null, end: false, positions: 'p', skipped: [] })),
           {
-            run: { id, page }
+            run: { id, page, view: 'table' as const }
           }
         )
       )
 
-      expect(restoreOf((await view(`${runHref}&page=${page}`)).$)).toBe(href)
+      expect(restoreOf((await view(`${runHref}&page=${page}`)).$)).toBe(
+        inTable(href)
+      )
     }
   )
 
   test('puts the same address on a window past the 50th put in place with rows and one without', async () => {
     const inPlace = async (answer: ExploreAnswer) => {
-      answering(runPage(read(answer), { run: { id, page: 51 } }))
+      answering(
+        runPage(read(answer), { run: { id, page: 51, view: 'table' as const } })
+      )
 
       return (
         await post({ run: id, page: '51' }, '', '/dev-ops/explore', {
@@ -2347,31 +2385,41 @@ describe('drawing every window again', () => {
         .first()
         .attr('data-restore-href')
 
-    expect(loaderAddress(withRows)).toBe(`${runHref}&page=51`)
-    expect(restoreOf(withRows)).toBe(`${runHref}&page=51`)
-    expect(loaderAddress(without)).toBe(`${runHref}&page=51`)
+    expect(loaderAddress(withRows)).toBe(inTable(`${runHref}&page=51`))
+    expect(restoreOf(withRows)).toBe(inTable(`${runHref}&page=51`))
+    expect(loaderAddress(without)).toBe(inTable(`${runHref}&page=51`))
   })
 
   test('comes back from a row of the 50th window through every window to it', async () => {
-    showing(runPage(read(threeRows()), { run: { id, page: 50 } }))
+    showing(
+      runPage(read(threeRows()), {
+        run: { id, page: 50, view: 'table' as const }
+      })
+    )
 
     const { $ } = await view(`${runHref}&page=50`)
 
-    expect(backOf($, 0)).toBe(`${runHref}&through=50#row-50-1`)
+    expect(backOf($, 0)).toBe(inTable(`${runHref}&through=50#row-50-1`))
   })
 
   test('comes back from a row past the 50th window to its own window, which draws the row it lands on', async () => {
-    showing(runPage(read(threeRows()), { run: { id, page: 60 } }))
+    showing(
+      runPage(read(threeRows()), {
+        run: { id, page: 60, view: 'table' as const }
+      })
+    )
 
     const { $ } = await view(`${runHref}&page=60`)
 
-    expect(backOf($, 0)).toBe(`${runHref}&page=60#row-60-1`)
+    expect(backOf($, 0)).toBe(inTable(`${runHref}&page=60#row-60-1`))
     expect(by($, 'explore-row').first().attr('id')).toBe('row-60-1')
   })
 
   test('asks for every window through the one named, however many: the use case reads at most 50', async () => {
     restoring(
-      runPage(read(threeRows()), { run: { id, page: 50, through: 50 } })
+      runPage(read(threeRows()), {
+        run: { id, page: 50, through: 50, view: 'table' as const }
+      })
     )
 
     await view(`${runHref}&through=60`)
@@ -2389,7 +2437,8 @@ describe('drawing every window again', () => {
           page: 1,
           through: 3,
           windowRows: [3],
-          stopped: { statusCode: 504, code: 'TIMED_OUT' }
+          stopped: { statusCode: 504, code: 'TIMED_OUT' },
+          view: 'table'
         }
       })
     )
@@ -2399,7 +2448,7 @@ describe('drawing every window again', () => {
 
     expect(rowsOf($)).toHaveLength(3)
     expect(flat(footer.text())).toContain('Couldn’t load more applications.')
-    expect(footer.find('a').attr('href')).toBe(`${runHref}&through=3`)
+    expect(footer.find('a').attr('href')).toBe(inTable(`${runHref}&through=3`))
     expect(footer.find('form')).toHaveLength(0)
   })
 
@@ -2414,7 +2463,7 @@ describe('drawing every window again', () => {
             skipped: []
           })
         ),
-        { run: { id, page: 2 } }
+        { run: { id, page: 2, view: 'table' as const } }
       )
     )
 
@@ -2422,7 +2471,7 @@ describe('drawing every window again', () => {
       'x-requested-with': 'gpa-load-more'
     })
 
-    expect(restoreOf($)).toBe(`${runHref}&through=2`)
+    expect(restoreOf($)).toBe(inTable(`${runHref}&through=2`))
   })
 
   test('draws every window through the one named, with or without script, each row coming back to it', async () => {
@@ -2443,7 +2492,7 @@ describe('drawing every window again', () => {
             ]
           )
         ),
-        { run: { id, page: 3, through: 3 } }
+        { run: { id, page: 3, through: 3, view: 'table' as const } }
       )
     )
 
@@ -2453,14 +2502,18 @@ describe('drawing every window again', () => {
       owner: expect.objectContaining({ user: credentials.user.id }),
       run: id,
       through: 3,
-      view: 'table'
+      view: 'documents'
     })
     expect(viewExploreUseCase).not.toHaveBeenCalled()
     expect(statusCode).toBe(statusCodes.ok)
     expect(rowsOf($)).toHaveLength(3)
     expect(textOf($, 'explore-count')).toBe('3 applications found so far')
-    expect(keepLookingOf($).fields).toEqual({ run: id, page: '4' })
-    expect(restoreOf($)).toBe(`${runHref}&through=3`)
+    expect(keepLookingOf($).fields).toEqual({
+      run: id,
+      page: '4',
+      view: 'table'
+    })
+    expect(restoreOf($)).toBe(inTable(`${runHref}&through=3`))
   })
 
   const rowIds = ($: CheerioAPI) =>
@@ -2488,7 +2541,13 @@ describe('drawing every window again', () => {
   test('places each row drawn again in its own window, coming back through that window and landing on the row', async () => {
     restoring(
       runPage(read(threeRows()), {
-        run: { id, page: 2, through: 2, windowRows: [2, 1] }
+        run: {
+          id,
+          page: 2,
+          through: 2,
+          windowRows: [2, 1],
+          view: 'table' as const
+        }
       })
     )
 
@@ -2496,32 +2555,40 @@ describe('drawing every window again', () => {
 
     expect(rowIds($)).toEqual(['row-1-1', 'row-1-2', 'row-2-1'])
     expect([0, 1, 2].map((n) => backOf($, n))).toEqual([
-      `${runHref}#row-1-1`,
-      `${runHref}#row-1-2`,
-      `${runHref}&through=2#row-2-1`
+      inTable(`${runHref}#row-1-1`),
+      inTable(`${runHref}#row-1-2`),
+      inTable(`${runHref}&through=2#row-2-1`)
     ])
   })
 
   test('comes back from a row of Keep looking’s answer in place through every window to it, landing on the row', async () => {
-    answering(runPage(read(threeRows()), { run: { id, page: 2 } }))
+    answering(
+      runPage(read(threeRows()), {
+        run: { id, page: 2, view: 'table' as const }
+      })
+    )
 
     const { $ } = await post({ run: id, page: '2' }, '', '/dev-ops/explore', {
       'x-requested-with': 'gpa-load-more'
     })
 
     expect(rowIds($)).toEqual(['row-2-1', 'row-2-2', 'row-2-3'])
-    expect(backOf($, 2)).toBe(`${runHref}&through=2#row-2-3`)
+    expect(backOf($, 2)).toBe(inTable(`${runHref}&through=2#row-2-3`))
   })
 
   test('comes back from a row of the next window, opened on its own page past what a restore draws, to that page', async () => {
-    showing(runPage(read(threeRows()), { run: { id, page: 5, restorable: 3 } }))
+    showing(
+      runPage(read(threeRows()), {
+        run: { id, page: 5, restorable: 3, view: 'table' as const }
+      })
+    )
 
     const { $ } = await view(`${runHref}&page=5`)
 
     expect(rowIds($)).toEqual(['row-5-1', 'row-5-2', 'row-5-3'])
-    expect(backOf($, 0)).toBe(`${runHref}&page=5#row-5-1`)
+    expect(backOf($, 0)).toBe(inTable(`${runHref}&page=5#row-5-1`))
     expect(by($, 'explore-footer').attr('data-restore-href')).toBe(
-      `${runHref}&page=5`
+      inTable(`${runHref}&page=5`)
     )
   })
 
@@ -2535,12 +2602,16 @@ describe('drawing every window again', () => {
   ])(
     'a row of window %i goes back to its window; it has an address of its own only past the most a restore draws',
     async (page, href, own) => {
-      showing(runPage(read(threeRows()), { run: { id, page } }))
+      showing(
+        runPage(read(threeRows()), {
+          run: { id, page, view: 'table' as const }
+        })
+      )
 
       const { $ } = await view(`${runHref}&page=${page}`)
 
-      expect(restoreOfRow($, 2)).toBe(own)
-      expect(backOf($, 2)).toBe(`${href}#row-${page}-3`)
+      expect(restoreOfRow($, 2)).toBe(own && inTable(own))
+      expect(backOf($, 2)).toBe(inTable(`${href}#row-${page}-3`))
     }
   )
 
@@ -2548,7 +2619,11 @@ describe('drawing every window again', () => {
     showing(runPage(read(threeRows())))
     const first = await view(runHref)
 
-    answering(runPage(read(threeRows()), { run: { id, page: 51 } }))
+    answering(
+      runPage(read(threeRows()), {
+        run: { id, page: 51, view: 'table' as const }
+      })
+    )
     const later = await post(
       { run: id, page: '51' },
       first.cookie,
@@ -2561,8 +2636,8 @@ describe('drawing every window again', () => {
     first.$('#explore-rows').append(later.$('#explore-rows').children())
 
     expect(restoreOfRow(first.$, 0)).toBeUndefined()
-    expect(restoreOfRow(first.$, 3)).toBe(`${runHref}&page=51`)
-    expect(restoreOf(later.$)).toBe(`${runHref}&page=51`)
+    expect(restoreOfRow(first.$, 3)).toBe(inTable(`${runHref}&page=51`))
+    expect(restoreOf(later.$)).toBe(inTable(`${runHref}&page=51`))
   })
 
   test('comes back from a row of a later window without script through every window to it, landing on the row', async () => {
@@ -2571,14 +2646,18 @@ describe('drawing every window again', () => {
       id,
       page: 2
     })
-    showing(runPage(read(threeRows()), { run: { id, page: 2 } }))
+    showing(
+      runPage(read(threeRows()), {
+        run: { id, page: 2, view: 'table' as const }
+      })
+    )
 
     const posted = await post({ run: id, page: '2' })
     const { $ } = await view(String(posted.location), posted.cookie)
 
     expect(posted.location).toBe(`${runHref}&page=2`)
     expect(rowIds($)).toEqual(['row-2-1', 'row-2-2', 'row-2-3'])
-    expect(backOf($, 0)).toBe(`${runHref}&through=2#row-2-1`)
+    expect(backOf($, 0)).toBe(inTable(`${runHref}&through=2#row-2-1`))
   })
 
   test('a row’s Back to the window a Run landed on doesn’t put focus on the count', async () => {
@@ -2588,7 +2667,7 @@ describe('drawing every window again', () => {
     const landed = await view(runHref, posted.cookie)
     const back = String(backOf(landed.$, 1))
 
-    expect(back).toBe(`${runHref}#row-1-2`)
+    expect(back).toBe(inTable(`${runHref}#row-1-2`))
     expect(
       by((await view(back.split('#')[0], landed.cookie)).$, 'explore-count').is(
         '[data-focus-on-arrival]'
@@ -2599,12 +2678,12 @@ describe('drawing every window again', () => {
   test('offers Try again of every window when one of them couldn’t be read', async () => {
     restoring(
       runPage(failed({ kind: 'errored', service: 'GAS' }), {
-        run: { id, page: 2, through: 3 },
+        run: { id, page: 2, through: 3, view: 'table' as const },
         previous: {
           positions: 'p',
           end: false,
           found: 1,
-          source: { name: 'applications', noun: 'application' }
+          source: { name: 'gas.applications', noun: 'application' }
         }
       })
     )
@@ -2612,7 +2691,7 @@ describe('drawing every window again', () => {
     const { $ } = await view(`${runHref}&through=3`)
 
     expect(by($, 'explore-footer').find('a').attr('href')).toBe(
-      `${runHref}&through=3`
+      inTable(`${runHref}&through=3`)
     )
   })
 
@@ -2624,12 +2703,10 @@ describe('drawing every window again', () => {
       view: 'documents'
     })
 
-    const { statusCode, location } = await view(
-      `${runHref}&through=5&view=documents`
-    )
+    const { statusCode, location } = await view(`${runHref}&through=5`)
 
     expect(statusCode).toBe(statusCodes.seeOther)
-    expect(location).toBe(`${runHref}&page=5&view=documents`)
+    expect(location).toBe(`${runHref}&page=5`)
     expect(location).not.toContain('#')
   })
 
@@ -2643,7 +2720,7 @@ describe('drawing every window again', () => {
     const { statusCode, location } = await view(`${runHref}&through=5`)
 
     expect(statusCode).toBe(statusCodes.seeOther)
-    expect(location).toBe(runHref)
+    expect(location).toBe(`${runHref}&view=table`)
   })
 
   test.each([
@@ -2846,10 +2923,10 @@ describe('a run that fails', () => {
       expect(by($, 'explore-results')).toHaveLength(0)
       expect($('#q').val()).toBe(typed)
       expect(by($, 'explore-retry').attr('href')).toBe(
-        action === 'retry' ? runHref : undefined
+        action === 'retry' ? inTable(runHref) : undefined
       )
       expect(by($, 'explore-start-again').attr('href')).toBe(
-        action === 'start' ? '/dev-ops/explore' : undefined
+        action === 'start' ? inTable('/dev-ops/explore') : undefined
       )
     }
   )
@@ -2857,7 +2934,7 @@ describe('a run that fails', () => {
   test('says it took too long without naming any source’s paths when GAS doesn’t say why', async () => {
     showing(
       runPage(failed({ kind: 'too-slow', service: 'GAS', message: null }), {
-        q: 'db.cases.find()'
+        q: 'db.cw.cases.find()'
       })
     )
 
@@ -2924,26 +3001,30 @@ describe('a run while another query is still running', () => {
     'You already have a query running. Wait for it to finish, then try again.'
 
   const laterWindow = runPage(busy, {
-    run: { id, page: 2 },
+    run: { id, page: 2, view: 'table' as const },
     previous: {
       positions: 'after-first',
       end: false,
       found: 1,
-      source: { name: 'applications', noun: 'application' }
+      source: { name: 'gas.applications', noun: 'application' }
     }
   })
 
   test('says so on the page when every window is drawn again, with Try again', async () => {
     vi.mocked(restoreExploreUseCase).mockResolvedValue({
       kind: 'page',
-      page: runPage(busy, { run: { id, page: 1, through: 2 } })
+      page: runPage(busy, {
+        run: { id, page: 1, through: 2, view: 'table' as const }
+      })
     })
 
     const { $, statusCode } = await view(`${runHref}&through=2`)
 
     expect(statusCode).toBe(statusCodes.tooManyRequests)
     expect(textOf($, 'explore-alert')).toBe(`${saying} Try again`)
-    expect(by($, 'explore-retry').attr('href')).toBe(`${runHref}&through=2`)
+    expect(by($, 'explore-retry').attr('href')).toBe(
+      inTable(`${runHref}&through=2`)
+    )
     expect(by($, 'status-error')).toHaveLength(0)
   })
 
@@ -2956,7 +3037,7 @@ describe('a run while another query is still running', () => {
     expect(by($, 'explore-alert')).toHaveLength(0)
     expect(textOf($, 'explore-footer')).toBe(`${saying} Try again`)
     expect(by($, 'explore-footer').find('a').attr('href')).toBe(
-      `${runHref}&page=2`
+      inTable(`${runHref}&page=2`)
     )
   })
 
@@ -2986,7 +3067,7 @@ describe('a run while another query is still running', () => {
       expect(textOf($, 'explore-footer')).toBe(`${text} Try again`)
       expect(by($, 'explore-footer').attr('role')).toBe('alert')
       expect(by($, 'explore-footer').find('a').attr('href')).toBe(
-        `${runHref}&through=2`
+        inTable(`${runHref}&through=2`)
       )
     }
   )
@@ -2994,7 +3075,7 @@ describe('a run while another query is still running', () => {
   test('in place past what a restore of the run draws, Try again is that window alone', async () => {
     answering({
       ...laterWindow,
-      run: { id, page: 3, restorable: 2 },
+      run: { id, page: 3, restorable: 2, view: 'table' as const },
       result: busy
     })
 
@@ -3003,7 +3084,7 @@ describe('a run while another query is still running', () => {
     })
 
     expect(by($, 'explore-footer').find('a').attr('href')).toBe(
-      `${runHref}&page=3`
+      inTable(`${runHref}&page=3`)
     )
   })
 
@@ -3024,7 +3105,11 @@ describe('a run while another query is still running', () => {
   ])(
     'answers Keep looking in place into a window %s with Try again that draws it',
     async (_, result, text, page, href) => {
-      answering({ ...laterWindow, result, run: { id, page } })
+      answering({
+        ...laterWindow,
+        result,
+        run: { id, page, view: 'table' as const }
+      })
 
       const { $, statusCode } = await post(
         { run: id, page: String(page) },
@@ -3035,7 +3120,7 @@ describe('a run while another query is still running', () => {
 
       expect(statusCode).toBe(statusCodes.ok)
       expect(textOf($, 'explore-footer')).toBe(`${text} Try again`)
-      expect(by($, 'explore-footer').find('a').attr('href')).toBe(href)
+      expect(by($, 'explore-footer').find('a').attr('href')).toBe(inTable(href))
     }
   )
 
@@ -3124,9 +3209,10 @@ describe('the Queries menu', () => {
       'FRPS applications’ parcels, through lists',
       'FRPS cases by status, today',
       'Woodland case stages, today',
-      'Dead letters by event, last 7 days',
+      'Dead letters in GAS by event, last 7 days',
       'Grant versions not stored yet',
-      'A record’s events',
+      'A record’s events, in GAS',
+      'A record’s events, in Caseworking',
       'Agreements by status, with value',
       'Payments by marketing year, with amount'
     ])
@@ -3146,7 +3232,7 @@ describe('the Queries menu', () => {
       editorPage({
         recent: [
           { id: 'recent-1', q: typed },
-          { id: 'recent-2', q: 'db.cases.find()' }
+          { id: 'recent-2', q: 'db.cw.cases.find()' }
         ]
       })
     )
@@ -3159,8 +3245,8 @@ describe('the Queries menu', () => {
     ])
     expect(layout($)).toEqual(['Your recent queries', '—', 'Examples'])
     expect(recentOf($)).toEqual([
-      "db.applications.find( { grant: 'woodland…",
-      'db.cases.find()'
+      "db.gas.applications.find( { grant: 'wood…",
+      'db.cw.cases.find()'
     ])
     expect(by($, 'explore-recent').first().find('.gpa-mono')).toHaveLength(1)
     expect(items($).filter(({ recent }) => recent)).toEqual([
@@ -3180,7 +3266,7 @@ describe('the Queries menu', () => {
     expect(wayInOf()).toEqual({
       kind: 'pick',
       pick: 'frps-cases-by-status',
-      view: 'table'
+      view: 'documents'
     })
     expect(posted.statusCode).toBe(statusCodes.seeOther)
     expect(posted.location).toBe(runHref)
@@ -3399,7 +3485,7 @@ describe('Find others', () => {
     expect(statusCode).toBe(statusCodes.ok)
     expect(textOf($, 'explore-alert')).toBe(text)
     expect(by($, 'explore-results')).toHaveLength(0)
-    expect($('#q').val()).toBe('db.applications.find()')
+    expect($('#q').val()).toBe('db.gas.applications.find()')
   })
 
   test('says when the record couldn’t be read', async () => {
@@ -3722,7 +3808,7 @@ describe('Documents', () => {
       })
     )
 
-    const { statusCode } = await view(`${runHref}&view=documents`)
+    const { statusCode } = await view(`${runHref}`)
 
     expect(statusCode).toBe(statusCodes.ok)
     expect(viewExploreUseCase).toHaveBeenCalledExactlyOnceWith({
@@ -3733,10 +3819,18 @@ describe('Documents', () => {
     })
   })
 
+  test('opens an address saved when Documents was named, as the default', async () => {
+    const { statusCode } = await view(`${runHref}&view=documents`)
+
+    expect(statusCode).toBe(statusCodes.ok)
+    expect(viewExploreUseCase).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ run: id, view: 'documents' })
+    )
+  })
+
   test.each([
-    ['a view it doesn’t name', `${runHref}&view=table`],
     ['any other view', `${runHref}&view=json`],
-    ['views twice', `${runHref}&view=documents&view=documents`]
+    ['views twice', `${runHref}&view=table&view=table`]
   ])('refuses %s', async (_, url) => {
     const { statusCode } = await view(url)
 
@@ -3982,7 +4076,9 @@ describe('Documents', () => {
       {},
       { ...answer, window: { ...answer.window, end: false, positions: 'p' } }
     )
-    const table = await ran(applications(answer), { run: { id, page: 1 } })
+    const table = await ran(applications(answer), {
+      run: { id, page: 1, view: 'table' as const }
+    })
 
     expect(textOf(documents.$, 'explore-skipped')).toBe(`ObjectId('${oid2}')`)
     expect(by(documents.$, 'explore-footer').find('a')).toHaveLength(0)
@@ -4001,7 +4097,7 @@ describe('Documents', () => {
         positions: 'p',
         end: false,
         found: 3,
-        source: { name: 'applications', noun: 'application' }
+        source: { name: 'gas.applications', noun: 'application' }
       }
     })
 
@@ -4009,7 +4105,7 @@ describe('Documents', () => {
     expect(itemsOf($).attr('id')).toBe('row-2-1')
   })
 
-  test('switches between the views at the page’s own address, Table first, the view shown picked', async () => {
+  test('switches between the views at the page’s own address, Documents first, the view shown picked', async () => {
     const { $ } = await documentsOf([startRow('wmp-1')], {
       run: { id, page: 2, view: 'documents' }
     })
@@ -4027,20 +4123,26 @@ describe('Documents', () => {
         }))
         .get()
     ).toEqual([
-      { text: 'Table', href: `${runHref}&page=2`, checked: 'false' },
       {
         text: 'Documents',
-        href: `${runHref}&page=2&view=documents`,
+        href: `${runHref}&page=2`,
         checked: 'true'
-      }
+      },
+      { text: 'Table', href: `${runHref}&page=2&view=table`, checked: 'false' }
     ])
   })
 
   test.each([
-    [{ id, page: 1 }, [runHref, `${runHref}&view=documents`]],
+    [{ id, page: 1, view: 'table' as const }, [runHref, inTable(runHref)]],
     [
-      { id, page: 3, through: 3, windowRows: [1, 0, 0] },
-      [`${runHref}&through=3`, `${runHref}&through=3&view=documents`]
+      {
+        id,
+        page: 3,
+        through: 3,
+        windowRows: [1, 0, 0],
+        view: 'table' as const
+      },
+      [`${runHref}&through=3`, `${runHref}&through=3&view=table`]
     ]
   ])('switches from the address that drew the page', async (run, hrefs) => {
     const { $ } = await ran(applications(), { run })
@@ -4074,7 +4176,7 @@ describe('Documents', () => {
     expect(textOf(table.$, 'explore-csv')).toBe('Download CSV')
   })
 
-  test('says an event’s service and box, and a version’s definition as a printout of its own, in a result drawn open', async () => {
+  test('says nothing beside an event, and prints a version’s definition as a printout of its own, in a result drawn open', async () => {
     const { $ } = await documentsOf(
       [
         documentRow('e', {
@@ -4094,7 +4196,9 @@ describe('Documents', () => {
     )
     const documents = by($, 'explore-document')
 
-    expect(textOf($, 'explore-document-context')).toContain('CW inbox')
+    expect(
+      documents.eq(0).find('[data-testid="explore-document-context"]')
+    ).toHaveLength(0)
     expect(
       flat(
         documents
@@ -4344,12 +4448,9 @@ describe('Documents', () => {
         .get()
     ).toEqual([
       ['run', id],
-      ['page', '2'],
-      ['view', 'documents']
+      ['page', '2']
     ])
-    expect(by($, 'explore-footer').attr('data-restore-href')).toBe(
-      `${runHref}&view=documents`
-    )
+    expect(by($, 'explore-footer').attr('data-restore-href')).toBe(runHref)
   })
 
   test('keeps looking from an empty window in Documents, by its own form', async () => {
@@ -4369,8 +4470,7 @@ describe('Documents', () => {
         .get()
     ).toEqual([
       ['run', id],
-      ['page', '2'],
-      ['view', 'documents']
+      ['page', '2']
     ])
   })
 
@@ -4381,11 +4481,9 @@ describe('Documents', () => {
       })
     )
 
-    const { $ } = await view(`${runHref}&view=documents`)
+    const { $ } = await view(`${runHref}`)
 
-    expect(by($, 'explore-start-again').attr('href')).toBe(
-      '/dev-ops/explore?view=documents'
-    )
+    expect(by($, 'explore-start-again').attr('href')).toBe('/dev-ops/explore')
 
     showing(
       runPage(failed({ kind: 'errored', service: 'GAS' }), {
@@ -4393,11 +4491,9 @@ describe('Documents', () => {
       })
     )
 
-    const retried = await view(`${runHref}&view=documents`)
+    const retried = await view(`${runHref}`)
 
-    expect(by(retried.$, 'explore-retry').attr('href')).toBe(
-      `${runHref}&view=documents`
-    )
+    expect(by(retried.$, 'explore-retry').attr('href')).toBe(runHref)
   })
 
   test('posts Keep looking in Documents, and lands on the window in Documents', async () => {
@@ -4408,7 +4504,7 @@ describe('Documents', () => {
       view: 'documents'
     })
 
-    const next = await post({ run: id, page: '2', view: 'documents' })
+    const next = await post({ run: id, page: '2' })
 
     expect(wayInOf()).toEqual({
       kind: 'window',
@@ -4417,7 +4513,7 @@ describe('Documents', () => {
       inPlace: false,
       view: 'documents'
     })
-    expect(next.location).toBe(`${runHref}&page=2&view=documents`)
+    expect(next.location).toBe(`${runHref}&page=2`)
   })
 })
 
@@ -4443,7 +4539,7 @@ describe('a Show it run', () => {
     )
     const table = await documentsOf(
       [],
-      { run: { id, page: 1, shown: 7 } },
+      { run: { id, page: 1, shown: 7, view: 'table' as const } },
       answer
     )
     const printout = by($, 'explore-document')
@@ -4503,7 +4599,7 @@ describe('a Show it run', () => {
         run: { id, page: 1, view: 'documents', shown: 7 }
       })
       const table = await documentsOf([row], {
-        run: { id, page: 1, shown: 7 }
+        run: { id, page: 1, shown: 7, view: 'table' as const }
       })
 
       expect(
@@ -4517,10 +4613,12 @@ describe('a Show it run', () => {
 
   test('says nothing more in the Table of a Show it row whose record is as found, nor of a run’s rows', async () => {
     const shown = await documentsOf([documentRow('wmp-1')], {
-      run: { id, page: 1, shown: 7 }
+      run: { id, page: 1, shown: 7, view: 'table' as const }
     })
     const changed = documentRow('wmp-1', { docNote: { changed: true } })
-    const run = await documentsOf([changed], { run: { id, page: 1 } })
+    const run = await documentsOf([changed], {
+      run: { id, page: 1, view: 'table' as const }
+    })
 
     expect(by(shown.$, 'explore-shown-note')).toHaveLength(0)
     expect(by(run.$, 'explore-shown-note')).toHaveLength(0)
@@ -4623,15 +4721,13 @@ describe('a Show it run', () => {
       )
     )
 
-    const { $, statusCode } = await view(`${runHref}&view=documents`)
+    const { $, statusCode } = await view(`${runHref}`)
 
     expect(statusCode).toBe(statusCodes.badRequest)
     expect(textOf($, 'explore-alert')).toBe(
       'The Grant Application Service refused this query. Show it’s row positions don’t fit this query’s $unwind Start again'
     )
-    expect(by($, 'explore-start-again').attr('href')).toBe(
-      '/dev-ops/explore?view=documents'
-    )
+    expect(by($, 'explore-start-again').attr('href')).toBe('/dev-ops/explore')
   })
 
   test('flags a key the printout decodes that isn’t valid UTF-8 as stored, the note counted in its line', async () => {
@@ -4712,7 +4808,7 @@ describe('Show it', () => {
       result: 4
     })
     expect(next.statusCode).toBe(statusCodes.seeOther)
-    expect(next.location).toBe(`${runHref}&view=documents`)
+    expect(next.location).toBe(runHref)
   })
 
   test('posts no box for a row that isn’t an event', async () => {
@@ -4735,7 +4831,7 @@ describe('Show it', () => {
   test.each([
     ['no run', { show: appId, result: '1' }],
     ['a window too', { run: id, page: '2', show: appId, result: '1' }],
-    ['a view too', { run: id, show: appId, view: 'documents', result: '1' }],
+    ['a view too', { run: id, show: appId, view: 'table', result: '1' }],
     [
       'a service without its box',
       { run: id, show: appId, service: 'GAS', result: '1' }
@@ -4842,7 +4938,7 @@ describe('an open in place', () => {
     expect(printoutText($)).toBe(
       `{ _id: ObjectId('${oid1}'), clientRef: 'e', '$schema': 'x' }`
     )
-    expect(textOf($, 'explore-document-context')).toBe('CW inbox')
+    expect(by($, 'explore-document-context')).toHaveLength(0)
     expect(textOf($, 'explore-document-changed')).toBe(
       'Changed since it was found: it may no longer match the filter.'
     )
@@ -5121,8 +5217,7 @@ describe('a Documents page GAS ended early', () => {
         .get()
     ).toEqual([
       ['run', id],
-      ['page', '2'],
-      ['view', 'documents']
+      ['page', '2']
     ])
   })
 })

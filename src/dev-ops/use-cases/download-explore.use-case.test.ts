@@ -25,12 +25,12 @@ vi.mock(import('../repositories/explore.repository.ts'))
 
 const owner = { session: 'session-a', user: 'user-a' }
 
-const typed = "db.applications.find({ code: 'woodland' })"
+const typed = "db.gas.applications.find({ code: 'woodland' })"
 
 const answer = (
   overrides: Partial<ExploreAnswer & WithVocabulary> = {}
 ): ExploreAnswer & WithVocabulary => ({
-  source: { name: 'applications', noun: 'application' },
+  source: { name: 'gas.applications', noun: 'application' },
   mode: 'rows',
   read: 'exact',
   columns: [
@@ -190,7 +190,7 @@ describe('downloadExploreUseCase', () => {
 
   test('draws the run’s page GAS refused with the vocabulary its refusal carried', async () => {
     const vocabulary = {
-      sources: [{ name: 'cases', label: 'Cases', time: null, paths: [] }]
+      sources: [{ name: 'cw.cases', label: 'Cases', time: null, paths: [] }]
     }
 
     vi.mocked(queryExplore).mockRejectedValue(
@@ -211,7 +211,7 @@ describe('downloadExploreUseCase', () => {
     expect(findVocabulary).not.toHaveBeenCalled()
   })
 
-  test('says why on the run’s page when GAS can’t read it', async () => {
+  test('says why on the run’s page, in the Table, when GAS can’t read it', async () => {
     vi.mocked(queryExplore).mockRejectedValue(Boom.internal())
 
     const id = await holdRun(owner, typed)
@@ -220,7 +220,7 @@ describe('downloadExploreUseCase', () => {
       kind: 'page',
       page: {
         q: typed,
-        run: { id, page: 1 },
+        run: { id, page: 1, view: 'table' },
         result: { outcome: 'failed' },
         previous: null,
         notice: null,
@@ -232,7 +232,7 @@ describe('downloadExploreUseCase', () => {
 
 describe('downloadJsonUseCase', () => {
   const header = {
-    source: { name: 'applications', noun: 'application' },
+    source: { name: 'gas.applications', noun: 'application' },
     download: { rows: 5000 }
   }
 
@@ -357,7 +357,7 @@ describe('a Show it run', () => {
       show,
       result: 2
     })
-    const records = { name: 'applications', noun: 'application' }
+    const records = { name: 'gas.applications', noun: 'application' }
 
     await keepPage(owner, shown, 1, {
       positions: 'p1',

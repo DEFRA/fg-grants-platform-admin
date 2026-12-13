@@ -21,12 +21,12 @@ vi.mock(import('../repositories/explore.repository.ts'))
 
 const owner = { session: 'session-a', user: 'user-a' }
 
-const typed = "db.applications.find({ code: 'woodland' })"
+const typed = "db.gas.applications.find({ code: 'woodland' })"
 
 const answer = (
   overrides: Partial<ExploreAnswer & WithVocabulary> = {}
 ): ExploreAnswer & WithVocabulary => ({
-  source: { name: 'applications', noun: 'application' },
+  source: { name: 'gas.applications', noun: 'application' },
   mode: 'rows',
   read: 'exact',
   columns: [
@@ -65,15 +65,16 @@ const windowed = (positions: string | null, end = false, rows = 1) =>
 
 const vocabulary: Vocabulary = {
   sources: [
-    { name: 'applications', label: 'Applications', time: null, paths: [] },
+    { name: 'gas.applications', label: 'Applications', time: null, paths: [] },
     { name: 'ledgers', label: 'Ledgers', time: null, paths: [] }
   ]
 }
 
 const sent = () => vi.mocked(queryExplore).mock.calls.map(([body]) => body)
 
+/** In the Table, which reads each window's cells alone. */
 const view = (run: string | null, page = 1, as = owner) =>
-  viewExploreUseCase({ owner: as, run, page })
+  viewExploreUseCase({ owner: as, run, page, view: 'table' })
 
 beforeEach(() => {
   provideMemoryExploreStore()
@@ -82,18 +83,18 @@ beforeEach(() => {
 })
 
 describe('viewExploreUseCase', () => {
-  test('opens on the default query, unrun, with Recent and exactly the sources GAS lists for this person', async () => {
+  test('opens on the default query, unrun, in Documents, with Recent and exactly the sources GAS lists for this person', async () => {
     await holdRun(owner, typed)
 
-    expect(await view(null)).toEqual({
+    expect(await viewExploreUseCase({ owner, run: null, page: 1 })).toEqual({
       kind: 'page',
       page: {
-        q: 'db.applications.find()',
+        q: 'db.gas.applications.find()',
         run: null,
         result: null,
         previous: null,
         notice: null,
-        view: 'table',
+        view: 'documents',
         recent: [{ id: expect.any(String), q: typed }],
         vocabulary
       }
@@ -102,10 +103,10 @@ describe('viewExploreUseCase', () => {
     expect(findVocabulary).toHaveBeenCalledExactlyOnceWith()
   })
 
-  test('opens the editor in Documents when its address says so, reading nothing', async () => {
+  test('opens the editor in the Table when its address says so, reading nothing', async () => {
     expect(
-      await viewExploreUseCase({ owner, run: null, page: 1, view: 'documents' })
-    ).toMatchObject({ kind: 'page', page: { run: null, view: 'documents' } })
+      await viewExploreUseCase({ owner, run: null, page: 1, view: 'table' })
+    ).toMatchObject({ kind: 'page', page: { run: null, view: 'table' } })
     expect(queryExplore).not.toHaveBeenCalled()
   })
 
@@ -192,7 +193,7 @@ describe('viewExploreUseCase', () => {
           positions: 'after-first',
           end: false,
           found: 1,
-          source: { name: 'applications', noun: 'application' }
+          source: { name: 'gas.applications', noun: 'application' }
         }
       }
     })
@@ -225,7 +226,7 @@ describe('viewExploreUseCase', () => {
           positions: null,
           end: true,
           found: 1,
-          source: { name: 'applications', noun: 'application' }
+          source: { name: 'gas.applications', noun: 'application' }
         })
     ]
   ])(
@@ -292,12 +293,12 @@ describe('viewExploreUseCase', () => {
     const first = await holdRun(owner, typed)
 
     for (const n of [2, 3, 4, 5, 6, 7, 8, 9, 10]) {
-      await holdRun(owner, `db.cases.find().limit(${n})`)
+      await holdRun(owner, `db.cw.cases.find().limit(${n})`)
     }
 
     expect(await view(first)).toMatchObject({ page: { notice: null } })
 
-    await holdRun(owner, 'db.cases.find().limit(11)')
+    await holdRun(owner, 'db.cw.cases.find().limit(11)')
 
     expect(await view(first)).toMatchObject({
       page: { notice: { kind: 'expired' } }
@@ -330,13 +331,13 @@ describe('viewExploreUseCase', () => {
 
     const first = await holdRun(owner, typed)
     const reading = view(first)
-    const other = await holdRun(owner, 'db.cases.find()')
+    const other = await holdRun(owner, 'db.cw.cases.find()')
 
     release(windowed('after-first'))
     await reading
 
     expect(await view(other)).toMatchObject({
-      page: { q: 'db.cases.find()', notice: null }
+      page: { q: 'db.cw.cases.find()', notice: null }
     })
     expect(await view(first, 2)).toMatchObject({
       page: { run: { id: first, page: 2 } }
@@ -396,7 +397,7 @@ describe('restoreExploreUseCase', () => {
     })
 
   const restore = (run: string, through: number) =>
-    restoreExploreUseCase({ owner, run, through })
+    restoreExploreUseCase({ owner, run, through, view: 'table' })
 
   /** A run read by Keep looking through window `n`, each window a ref of its own. */
   const readThrough = async (n: number) => {
@@ -589,7 +590,7 @@ describe('restoreExploreUseCase', () => {
 
     vi.mocked(queryExplore).mockImplementationOnce(async () => {
       for (const n of Array.from({ length: 10 }, (_, i) => i)) {
-        await holdRun(owner, `db.cases.find({ n: ${n} })`)
+        await holdRun(owner, `db.cw.cases.find({ n: ${n} })`)
       }
 
       return joined([windowOf('again-1', ['ref-1'])], {

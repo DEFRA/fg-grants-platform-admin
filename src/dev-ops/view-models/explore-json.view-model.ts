@@ -29,8 +29,9 @@ class MissingEndError extends Error {
   }
 }
 
+/** Named by its source, a namespace's dot a dash: `explore-gas-applications.json`. */
 export const toJsonFilename = ({ name }: ExploreSource): string =>
-  `explore-${name.replace(/[^a-z0-9-]/gi, '')}.json`
+  `explore-${name.replace(/\./g, '-').replace(/[^a-z0-9-]/gi, '')}.json`
 
 const documentJson = (base64: string): string => toEjson(readBase64(base64))
 

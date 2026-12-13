@@ -2,12 +2,14 @@ import { toFindOthers, toRecentLabel } from './explore-queries.view-model.ts'
 
 describe('toRecentLabel', () => {
   test('puts a query on one line', () => {
-    expect(toRecentLabel('db.cases.find(\n  {}\n)')).toBe('db.cases.find( {} )')
+    expect(toRecentLabel('db.cw.cases.find(\n  {}\n)')).toBe(
+      'db.cw.cases.find( {} )'
+    )
   })
 
   test('cuts it at 40 characters', () => {
-    expect(toRecentLabel(`db.cases.find('${'a'.repeat(50)}')`)).toBe(
-      `db.cases.find('${'a'.repeat(25)}…`
+    expect(toRecentLabel(`db.cw.cases.find('${'a'.repeat(50)}')`)).toBe(
+      `db.cw.cases.find('${'a'.repeat(22)}…`
     )
   })
 })

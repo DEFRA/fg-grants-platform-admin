@@ -56,7 +56,8 @@ export const downloadExploreUseCase = async ({
         { owner },
         {
           q: held.q,
-          run: { id: run, page: 1, ...toShown(held) },
+          // A CSV is the Table's download, so its failure keeps the Table.
+          run: { id: run, page: 1, view: 'table', ...toShown(held) },
           result,
           previous: null,
           notice: null

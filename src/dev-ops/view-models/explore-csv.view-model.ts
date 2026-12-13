@@ -108,9 +108,10 @@ export const toExploreCsv = (answer: ExploreAnswer): string =>
     ...toCommentLines(answer)
   ].join('')
 
-/** A CSV that stopped at a limit says which in its name. */
+/** A CSV that stopped at a limit says which in its name; a namespace's dot is a dash, `explore-gas-applications.csv`. */
 export const toCsvFilename = (answer: ExploreAnswer): string => {
   const stop = stopOf(answer)
+  const source = answer.source.name.replace(/\./g, '-')
 
-  return `explore-${answer.source.name.replace(/[^a-z0-9-]/gi, '')}${stop ? `-${stop.name}` : ''}.csv`
+  return `explore-${source.replace(/[^a-z0-9-]/gi, '')}${stop ? `-${stop.name}` : ''}.csv`
 }
