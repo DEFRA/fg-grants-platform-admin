@@ -6,11 +6,14 @@ import { getFromGas, putToGas } from '../../common/gas.ts'
 export interface GrantSettingsView {
   grantCode: string
   open: boolean
+  /** Whole-grant revision the page was loaded at; GAS decides whether it still matches. */
+  revision: number
 }
 
 const schema = Joi.object({
   grantCode: Joi.string().required(),
-  open: Joi.boolean().strict().required()
+  open: Joi.boolean().strict().required(),
+  revision: Joi.number().strict().integer().min(0).required()
 })
   .unknown(true)
   .required()
@@ -35,9 +38,12 @@ export const getGrantSettings = async (
 
 export const saveGrantSettings = async (
   code: string,
-  open: boolean
+  open: boolean,
+  revision: unknown
 ): Promise<GrantSettingsView> =>
   validate(
     code,
-    await putToGas<GrantSettingsView>(pathFor(code), { payload: { open } })
+    await putToGas<GrantSettingsView>(pathFor(code), {
+      payload: { open, revision }
+    })
   )

@@ -2,6 +2,12 @@ import type { AllowListView } from '../use-cases/get-allow-list.use-case.ts'
 
 export const allowListSavedKey = 'allowListSaved'
 export const allowListActiveTabKey = 'allowListActiveTab'
+export const settingsChangedKey = 'grantSettingsChanged'
+
+export const settingsChangedNotice =
+  "Someone else changed this grant's settings. Your changes have not been saved."
+export const saveProblemMessage =
+  'There was a problem saving your changes. Reload the page and try again'
 
 type AllowListTab = 'grant-setup' | 'who-can-apply'
 
@@ -20,6 +26,7 @@ export interface AllowListPage {
   errorSummary: ErrorSummaryItem[]
   resetHref: string
   saved: string | undefined
+  notice: string | undefined
 }
 
 export const toAdminHref = (code: string): string =>
@@ -27,18 +34,13 @@ export const toAdminHref = (code: string): string =>
 
 const toResetHref = (code: string): string => `${toAdminHref(code)}/reset`
 
-const saveRefusalSummary = [
-  {
-    text: 'The allow list could not be saved. Check the entries and try again.'
-  }
-]
-
 interface PageOptions {
   activeTab: AllowListTab
   code: string
   view: AllowListView
   errorSummary: ErrorSummaryItem[]
   saved: string | undefined
+  notice?: string | undefined
 }
 
 const toPage = ({
@@ -46,7 +48,8 @@ const toPage = ({
   code,
   view,
   errorSummary,
-  saved
+  saved,
+  notice
 }: PageOptions): AllowListPage => ({
   activeTab,
   code,
@@ -55,7 +58,8 @@ const toPage = ({
   form: view,
   errorSummary,
   resetHref: toResetHref(code),
-  saved
+  saved,
+  notice
 })
 
 const toActiveTab = (activeTab: string | undefined): AllowListTab =>
@@ -66,15 +70,21 @@ export const toAllowListPage = (
   view: AllowListView,
   {
     saved,
-    activeTab
-  }: { saved: string | undefined; activeTab: string | undefined }
+    activeTab,
+    notice
+  }: {
+    saved: string | undefined
+    activeTab: string | undefined
+    notice?: string | undefined
+  }
 ): AllowListPage =>
   toPage({
     activeTab: toActiveTab(activeTab),
     code,
     view,
     errorSummary: [],
-    saved
+    saved,
+    notice
   })
 
 export const toAllowListInvalidPage = (
@@ -91,12 +101,13 @@ export const toAllowListInvalidPage = (
 
 export const toAllowListRefusalPage = (
   code: string,
-  view: AllowListView
+  view: AllowListView,
+  message: string
 ): AllowListPage =>
   toPage({
     activeTab: 'who-can-apply',
     code,
     view,
-    errorSummary: saveRefusalSummary,
+    errorSummary: [{ text: message }],
     saved: undefined
   })

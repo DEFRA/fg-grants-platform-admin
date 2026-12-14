@@ -48,6 +48,7 @@ const gasErrorCodes = {
   CONCURRENT_MODIFICATION: 'CONCURRENT_MODIFICATION',
   CONFIGURATION_CHANGED: 'CONFIGURATION_CHANGED',
   ENTITLEMENT_CLAIMED: 'ENTITLEMENT_CLAIMED',
+  GRANT_SETTINGS_CHANGED: 'GRANT_SETTINGS_CHANGED',
   REQUIREMENT_ALREADY_COVERED: 'REQUIREMENT_ALREADY_COVERED',
   REQUIREMENT_ALREADY_REMOVED: 'REQUIREMENT_ALREADY_REMOVED',
   REQUIREMENT_NOT_FOUND: 'REQUIREMENT_NOT_FOUND',
@@ -114,6 +115,15 @@ export const toConflictRefusal = (error: unknown): ConflictRefusal => {
 /** The grant's configuration moved under the save: the same values may go through once the page has caught up. */
 export const isConfigurationChange = (refusal: GasRefusal) =>
   refusal.errorCode === gasErrorCodes.CONFIGURATION_CHANGED
+
+/** Someone else saved this grant's settings since the page was loaded. */
+export const isSettingsChanged = (refusal: GasRefusal) =>
+  refusal.statusCode === conflict &&
+  refusal.errorCode === gasErrorCodes.GRANT_SETTINGS_CHANGED
+
+/** Joi refused the request's shape (for example a missing or tampered revision): a 400 with no errorCode. */
+export const isRequestShapeRefusal = (refusal: GasRefusal) =>
+  refusal.statusCode === 400 && refusal.errorCode === undefined
 
 /** GAS could not determine the operator's Caseworking roles: a 503 rather than a refusal, but one a page can explain. */
 export const isCaseworkingRolesUnavailable = (error: unknown) => {

@@ -23,11 +23,15 @@ export interface AllowListView {
   sbi: AllowListFormField
   crn: AllowListFormField
   errorSummary: AllowListErrorSummaryItem[]
+  /** Whole-grant revision the form was loaded at. */
+  revision: number
 }
 
 export interface AllowListFormSubmission {
   sbi: string
   crn: string
+  /** Passed through as the page sent it: GAS decides whether it is valid and current. */
+  revision?: unknown
 }
 
 const fieldSchema = (key: AllowListFieldKey) =>
@@ -56,7 +60,8 @@ const viewSchema = Joi.object({
           .required()
       }).unknown(true)
     )
-    .required()
+    .required(),
+  revision: Joi.number().strict().integer().min(0).required()
 })
   .unknown(true)
   .required()

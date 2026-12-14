@@ -26,7 +26,8 @@ declare module '@hapi/yar' {
     /** Which requirements a change touched, for the overview to describe; never their wording. */
     [key: RequirementChangeKey]: RequirementChangeNotice
     allowListSaved: string
-    allowListActiveTab: 'who-can-apply'
+    grantSettingsChanged: string
+    allowListActiveTab: 'grant-setup' | 'who-can-apply'
     /** Both event writes: `action` says which one this was. */
     redriveOutcome: EventNotice
     purgeForm: PurgeFormNotice
