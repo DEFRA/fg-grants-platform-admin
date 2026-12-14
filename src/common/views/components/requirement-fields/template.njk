@@ -1,0 +1,117 @@
+{% from "govuk/components/character-count/macro.njk" import govukCharacterCount %}
+{% from "govuk/components/checkboxes/macro.njk" import govukCheckboxes %}
+{% from "govuk/components/date-input/macro.njk" import govukDateInput %}
+{% from "govuk/components/input/macro.njk" import govukInput %}
+{% from "govuk/components/radios/macro.njk" import govukRadios %}
+{% from "govuk/components/select/macro.njk" import govukSelect %}
+{% from "govuk/components/textarea/macro.njk" import govukTextarea %}
+
+{# One GOV.UK control per requirement parameter. A select option's own
+   parameters are revealed under that option, which is as deep as GAS lets a
+   template nest. #}
+{% macro field(f, legendClasses = "govuk-fieldset__legend--s") %}
+  {% set label = { text: f.label, classes: "govuk-label--s" } %}
+  {% set legend = { text: f.label, classes: legendClasses } %}
+  {% set hint = { text: f.hint } if f.hint else none %}
+  {% set errorMessage = { text: f.error } if f.error else none %}
+  {% set testId = "requirement-field-" + f.id %}
+
+  {% if f.control == "input" %}
+    {{ govukInput({
+      id: f.id,
+      name: f.name,
+      value: f.value,
+      label: label,
+      hint: hint,
+      errorMessage: errorMessage,
+      inputmode: f.inputmode,
+      spellcheck: false if f.inputmode else none,
+      classes: f.widthClass,
+      suffix: { text: f.suffix } if f.suffix else none,
+      attributes: { "data-testid": testId }
+    }) }}
+  {% elif f.control == "textarea" %}
+    {{ govukTextarea({
+      id: f.id,
+      name: f.name,
+      value: f.value,
+      label: label,
+      hint: hint,
+      errorMessage: errorMessage,
+      attributes: { "data-testid": testId }
+    }) }}
+  {% elif f.control == "character-count" %}
+    {{ govukCharacterCount({
+      id: f.id,
+      name: f.name,
+      value: f.value,
+      maxlength: f.maxLength,
+      label: label,
+      hint: hint,
+      errorMessage: errorMessage,
+      attributes: { "data-testid": testId }
+    }) }}
+  {% elif f.control == "date" %}
+    {% set parts = [] %}
+    {% for part in f.parts %}
+      {% set parts = (parts.push({
+        name: part.name,
+        label: part.label,
+        value: part.value,
+        classes: part.classes + (" govuk-input--error" if f.error else "")
+      }), parts) %}
+    {% endfor %}
+    {{ govukDateInput({
+      id: f.id,
+      namePrefix: f.name,
+      items: parts,
+      fieldset: { legend: legend },
+      hint: hint,
+      errorMessage: errorMessage,
+      attributes: { "data-testid": testId }
+    }) }}
+  {% elif f.control == "select" %}
+    {% set items = [{ value: "", text: "Choose an option", selected: false }] %}
+    {% for option in f.options %}
+      {% set items = (items.push({ value: option.value, text: option.text, selected: option.checked }), items) %}
+    {% endfor %}
+    {{ govukSelect({
+      id: f.id,
+      name: f.name,
+      items: items,
+      label: label,
+      hint: hint,
+      errorMessage: errorMessage,
+      attributes: { "data-testid": testId }
+    }) }}
+  {% else %}
+    {% set items = [] %}
+    {% for option in f.options %}
+      {% set revealed %}
+        {% for nested in option.fields %}{{ field(nested) }}{% endfor %}
+      {% endset %}
+      {% set items = (items.push({
+        value: option.value,
+        text: option.text,
+        checked: option.checked,
+        conditional: { html: revealed } if option.fields | length else none
+      }), items) %}
+    {% endfor %}
+    {% set choice = {
+      idPrefix: f.id,
+      name: f.name,
+      items: items,
+      fieldset: { legend: legend },
+      hint: hint,
+      errorMessage: errorMessage,
+      attributes: { "data-testid": testId }
+    } %}
+    {% if f.control == "checkboxes" %}
+      {{ govukCheckboxes(choice) }}
+    {% else %}
+      {{ govukRadios(choice) }}
+    {% endif %}
+  {% endif %}
+{% endmacro %}
+
+{% for f in params.fields %}{{ field(f, params.legendClasses or "govuk-fieldset__legend--s") }}{% endfor %}

@@ -1,0 +1,18 @@
+{% from "govuk/components/button/macro.njk" import govukButton %}
+{% from "requirement-reason/macro.njk" import appRequirementReason %}
+
+{# How every change form ends: the reason, when the change asks for one, then
+   the button that makes the change, and the way out. #}
+{% if params.form.note %}
+  {{ appRequirementReason(params.form.note) }}
+{% endif %}
+
+<div class="govuk-button-group">
+  {{ govukButton({
+    text: params.form.submitText,
+    classes: params.submitClasses,
+    preventDoubleClick: true,
+    attributes: { "data-testid": "requirement-submit" }
+  }) }}
+  <a class="govuk-link" href="{{ params.form.cancelHref }}" data-testid="requirement-cancel">{{ params.form.cancelText }}</a>
+</div>

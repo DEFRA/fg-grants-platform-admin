@@ -97,6 +97,7 @@ const givenClaims = (
     availableEntitlements,
     claimableEntitlements,
     claims,
+    availableTabs: ['claims'],
     access: 'full'
   })
 
@@ -183,6 +184,7 @@ describe('viewClaimsRoute', () => {
       availableEntitlements: [],
       claimableEntitlements: [],
       claims: [],
+      availableTabs: ['claims'],
       access: 'full'
     })
 
@@ -379,6 +381,7 @@ describe('viewClaimsRoute', () => {
       availableEntitlements: [template()],
       claimableEntitlements: [claimableEntitlement()],
       claims: [],
+      availableTabs: ['claims'],
       access: 'view-only'
     })
 
