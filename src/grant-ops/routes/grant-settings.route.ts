@@ -8,6 +8,7 @@ import { saveGrantSettingsUseCase } from '../use-cases/grant-settings.use-case.t
 import {
   allowListActiveTabKey,
   allowListSavedKey,
+  grantSetupNotSavedMessage,
   saveProblemMessage,
   toAdminHref,
   toAllowListPage
@@ -52,8 +53,20 @@ const respondToSaveFailure = async (
 ) => {
   const refusal = toGasRefusal(error)
 
-  if (refusal && toSaveFailure(refusal) === 'invalid-request') {
+  const failure = refusal && toSaveFailure(refusal)
+
+  if (failure === 'invalid-request') {
     return renderSetupError(h, code, status, revision, saveProblemMessage)
+  }
+
+  if (failure === 'other') {
+    return renderSetupError(
+      h,
+      code,
+      status,
+      revision,
+      grantSetupNotSavedMessage
+    )
   }
 
   return respondToSaveError(request, h, code, error)

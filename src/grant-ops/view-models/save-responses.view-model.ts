@@ -3,7 +3,10 @@ import type { Request, ResponseToolkit } from '@hapi/hapi'
 
 import { getGrantNameUseCase } from '../use-cases/grant-name.use-case.ts'
 import type { GasRefusal } from '../use-cases/gas-refusal.ts'
-import { toGasRefusal } from '../use-cases/gas-refusal.ts'
+import {
+  isCaseworkingRolesUnavailable,
+  toGasRefusal
+} from '../use-cases/gas-refusal.ts'
 import {
   describeSaveFailure,
   toSaveFailure
@@ -15,6 +18,10 @@ import {
   settingsChangedNotice,
   toAdminHref
 } from './allow-list-page.view-model.ts'
+import {
+  rolesUnavailablePage,
+  rolesUnavailableStatusCode
+} from './roles-unavailable-page.view-model.ts'
 import {
   saveFailedStatusCode,
   toSaveFailedPage
@@ -83,13 +90,26 @@ export const respondToSaveRefusal = (
   }
 }
 
-/** A failure that isn't a refusal the page explains (a 5xx, or no answer at all): nothing was saved. */
+const respondToRolesUnavailable = (h: ResponseToolkit) =>
+  h
+    .view('roles-unavailable', rolesUnavailablePage)
+    .code(rolesUnavailableStatusCode)
+
+/**
+ * A failure that isn't a refusal the page explains: nothing was saved. GAS
+ * unable to tell the operator's roles gets its own page; a 5xx, or no answer
+ * at all, gets the service problem page.
+ */
 export const respondToSaveError = (
   request: Request,
   h: ResponseToolkit,
   code: string,
   error: unknown
 ) => {
+  if (isCaseworkingRolesUnavailable(error)) {
+    return respondToRolesUnavailable(h)
+  }
+
   const refusal = toGasRefusal(error)
 
   return (

@@ -8,6 +8,10 @@ export const settingsChangedNotice =
   "Someone else changed this grant's settings. Your changes have not been saved."
 export const saveProblemMessage =
   'There was a problem saving your changes. Reload the page and try again'
+export const allowListNotSavedMessage =
+  'The allow list could not be saved. Check the entries and try again.'
+export const grantSetupNotSavedMessage =
+  'Grant setup could not be saved. Try again.'
 
 type AllowListTab = 'grant-setup' | 'who-can-apply'
 

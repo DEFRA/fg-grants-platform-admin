@@ -147,13 +147,16 @@ describe('Grant setup', () => {
     )
     expect($('.govuk-notification-banner')).toHaveLength(0)
   })
-  test('shows the service problem page when the role lookup fails on save', async () => {
+  test('explains that the roles could not be determined when the role lookup fails on save', async () => {
     const error = Boom.serverUnavailable()
     error.output.payload.errorCode = 'CASEWORKING_ROLES_UNAVAILABLE'
     vi.mocked(putToGas).mockRejectedValue(error)
     const response = await post({ status: 'closed', revision: '5' })
-    expect(response.statusCode).toBe(500)
-    expect(response.payload).toContain('Your changes have not been saved.')
+    expect(response.statusCode).toBe(503)
+    expect(response.payload).toContain(
+      'Caseworking roles could not be determined'
+    )
+    expect(response.payload).not.toContain('Your changes have not been saved.')
   })
   test('preserves a GAS 404 refusal without showing success', async () => {
     vi.mocked(putToGas).mockRejectedValue(Boom.notFound())
@@ -376,20 +379,43 @@ describe('Saving grant settings safely', () => {
     )
   })
 
-  test('shows the service problem page for a GAS 401 on the allow list', async () => {
-    vi.mocked(putToGas).mockRejectedValue(gasRefusal(401))
-    const response = await postAllowList({ sbi: '', crn: '', revision: '5' })
-    expect(response.statusCode).toBe(500)
-    expect(response.payload).toContain(
-      'Sorry, there is a problem with the service'
-    )
-  })
+  test.each([
+    [401, undefined],
+    [400, 'SOME_CODE'],
+    [409, 'SOME_OTHER_CONFLICT']
+  ])(
+    'keeps a GAS %i (%s) on the allow list page as an inline message',
+    async (statusCode, errorCode) => {
+      vi.mocked(putToGas).mockRejectedValue(gasRefusal(statusCode, errorCode))
+      const response = await postAllowList({ sbi: '', crn: '', revision: '5' })
+      expect(response.statusCode).toBe(400)
+      expect(load(response.payload)('.govuk-error-summary').text()).toContain(
+        'The allow list could not be saved. Check the entries and try again.'
+      )
+      expect(response.payload).not.toContain(
+        'Sorry, there is a problem with the service'
+      )
+    }
+  )
 
-  test('shows the service problem page for a GAS 401 on Grant setup', async () => {
-    vi.mocked(putToGas).mockRejectedValue(gasRefusal(401))
-    const response = await post({ status: 'open', revision: '5' })
-    expect(response.statusCode).toBe(500)
-  })
+  test.each([
+    [401, undefined],
+    [400, 'SOME_CODE'],
+    [409, 'SOME_OTHER_CONFLICT']
+  ])(
+    'keeps a GAS %i (%s) on Grant setup as an inline message',
+    async (statusCode, errorCode) => {
+      vi.mocked(putToGas).mockRejectedValue(gasRefusal(statusCode, errorCode))
+      const response = await post({ status: 'open', revision: '5' })
+      expect(response.statusCode).toBe(400)
+      expect(load(response.payload)('.govuk-error-summary').text()).toContain(
+        'Grant setup could not be saved. Try again.'
+      )
+      expect(response.payload).not.toContain(
+        'Sorry, there is a problem with the service'
+      )
+    }
+  )
 
   test('shows the service problem page when GAS gives no response', async () => {
     vi.mocked(putToGas).mockRejectedValue(new Error('connect ECONNREFUSED'))

@@ -15,6 +15,7 @@ import type {
 import { replaceAllowListUseCase } from '../use-cases/replace-allow-list.use-case.ts'
 import {
   allowListActiveTabKey,
+  allowListNotSavedMessage,
   allowListSavedKey,
   saveProblemMessage,
   settingsChangedKey,
@@ -27,7 +28,6 @@ import { toGasRevision } from '../view-models/settings-revision.view-model.ts'
 import {
   refuseAdministration,
   respondToSaveError,
-  respondToServiceProblem,
   respondToSaveRefusal
 } from '../view-models/save-responses.view-model.ts'
 import {
@@ -165,9 +165,13 @@ const respondToOutcome = (
     return handled
   }
 
-  return toSaveFailure(refusal) === 'invalid-request'
-    ? renderGenericRefusal(h, code, saveProblemMessage)
-    : respondToServiceProblem(request, h, code, new Error(refusal.message))
+  return renderGenericRefusal(
+    h,
+    code,
+    toSaveFailure(refusal) === 'invalid-request'
+      ? saveProblemMessage
+      : allowListNotSavedMessage
+  )
 }
 
 export const replaceAllowListRoute: ServerRoute = {

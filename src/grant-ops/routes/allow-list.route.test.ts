@@ -572,16 +572,16 @@ describe('allow-list administration access refusals', () => {
     )
   })
 
-  test('POST shows the service problem page when GAS could not determine the roles', async () => {
+  test('POST explains that GAS could not determine the roles', async () => {
     vi.mocked(replaceGrantAllowList).mockRejectedValue(
       gasError(503, { errorCode: 'CASEWORKING_ROLES_UNAVAILABLE' })
     )
 
     const response = await request('POST')
 
-    expect(response.statusCode).toBe(statusCodes.internalServerError)
+    expect(response.statusCode).toBe(statusCodes.serviceUnavailable)
     expect(load(response.result as unknown as string)('body').text()).toContain(
-      'Your changes have not been saved.'
+      unavailable
     )
   })
 
