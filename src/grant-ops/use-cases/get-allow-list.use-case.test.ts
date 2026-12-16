@@ -19,7 +19,8 @@ describe('getAllowListUseCase', () => {
         value: '9000000001',
         hint: 'One per line. 1 listed.'
       },
-      errorSummary: []
+      errorSummary: [],
+      revision: 5
     }
     vi.mocked(getGrantAllowList).mockResolvedValue(view)
 

@@ -1,5 +1,6 @@
 import type { AllowListView } from '../use-cases/get-allow-list.use-case.ts'
 import {
+  saveProblemMessage,
   toAdminHref,
   toAllowListInvalidPage,
   toAllowListPage,
@@ -19,7 +20,8 @@ const view: AllowListView = {
     value: '',
     hint: 'One per line. 0 listed.'
   },
-  errorSummary: []
+  errorSummary: [],
+  revision: 5
 }
 
 const invalidView: AllowListView = {
@@ -131,7 +133,7 @@ describe('toAllowListInvalidPage', () => {
 })
 
 describe('toAllowListRefusalPage', () => {
-  const page = toAllowListRefusalPage('woodland', view)
+  const page = toAllowListRefusalPage('woodland', view, saveProblemMessage)
 
   test('titles the page as an error', () => {
     expect(page.pageTitle).toBe('Error: Who can apply')
@@ -140,7 +142,7 @@ describe('toAllowListRefusalPage', () => {
   test('shows a generic message over the saved state', () => {
     expect(page.errorSummary).toEqual([
       {
-        text: 'The allow list could not be saved. Check the entries and try again.'
+        text: 'There was a problem saving your changes. Reload the page and try again'
       }
     ])
     expect(page.form).toBe(view)
@@ -152,7 +154,11 @@ describe('toAllowListRefusalPage', () => {
   })
 
   test('escapes the grant code in its hrefs', () => {
-    const escaped = toAllowListRefusalPage('wood land', view)
+    const escaped = toAllowListRefusalPage(
+      'wood land',
+      view,
+      saveProblemMessage
+    )
 
     expect(escaped.formAction).toBe('/grant-ops/grants/wood%20land/admin')
     expect(escaped.resetHref).toBe('/grant-ops/grants/wood%20land/admin/reset')

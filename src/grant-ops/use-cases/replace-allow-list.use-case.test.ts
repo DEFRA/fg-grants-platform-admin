@@ -28,7 +28,8 @@ const view: AllowListView = {
     value: '9000000001',
     hint: 'One per line. 1 listed.'
   },
-  errorSummary: []
+  errorSummary: [],
+  revision: 5
 }
 
 const invalidView = {
@@ -36,7 +37,8 @@ const invalidView = {
   crn: { key: 'crn', label: 'CRN', value: '', hint: '' },
   errorSummary: [
     { text: 'bad', href: '#sbi', attributes: { 'data-error-line': 1 } }
-  ]
+  ],
+  revision: 5
 }
 
 const malformedViews: [string, object][] = [

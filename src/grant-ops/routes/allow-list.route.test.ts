@@ -27,7 +27,8 @@ vi.mock(import('../repositories/grant-settings.repository.ts'))
 beforeEach(() => {
   vi.mocked(getGrantSettings).mockImplementation(async (grantCode) => ({
     grantCode,
-    open: false
+    open: false,
+    revision: 5
   }))
 })
 
@@ -55,7 +56,8 @@ const view = {
     value: '9000000001',
     hint: 'One per line. 1 listed.'
   },
-  errorSummary: []
+  errorSummary: [],
+  revision: 5
 }
 
 const authenticated = {
@@ -402,7 +404,8 @@ describe('replaceAllowListRoute', () => {
           href: '#crn',
           attributes: { 'data-error-line': 2 }
         }
-      ]
+      ],
+      revision: 5
     }
     vi.mocked(replaceGrantAllowList).mockRejectedValue(
       gasError(400, invalidView)
@@ -440,7 +443,7 @@ describe('replaceAllowListRoute', () => {
     expect($('#crn-hint').text().trim()).toBe('One per line. 2 listed.')
   })
 
-  test('redirects after saving and shows the success once', async () => {
+  test('redirects to the Grant setup tab after saving and shows the success once', async () => {
     const saved = await post({ sbi: '900000002', crn: '9000000001' })
 
     expect(saved.statusCode).toBe(statusCodes.seeOther)
@@ -461,7 +464,7 @@ describe('replaceAllowListRoute', () => {
       load(first.result as unknown as string)('.govuk-tabs').attr(
         'data-active-tab'
       )
-    ).toBe('who-can-apply')
+    ).toBe('grant-setup')
     expect(
       load(second.result as unknown as string)('.govuk-tabs').attr(
         'data-active-tab'
@@ -496,7 +499,7 @@ describe('replaceAllowListRoute', () => {
     expect(getGrantAllowList).toHaveBeenCalledWith('woodland')
     expect($('title').text()).toContain('Error: Who can apply')
     expect($('.govuk-error-summary').text()).toContain(
-      'The allow list could not be saved. Check the entries and try again.'
+      'There was a problem saving your changes. Reload the page and try again'
     )
     expect($('body').text()).not.toContain('Unsafe backend detail')
     // The re-fetched saved state is shown, not the unsaved submission.
@@ -512,14 +515,14 @@ describe('replaceAllowListRoute', () => {
     expect(response.statusCode).toBe(statusCodes.notFound)
   })
 
-  test('uses standard service error handling for an unexpected failure', async () => {
+  test('shows the service problem page for an unexpected failure', async () => {
     vi.mocked(replaceGrantAllowList).mockRejectedValue(Boom.serverUnavailable())
 
     const response = await post({ sbi: '', crn: '' })
 
-    expect(response.statusCode).toBe(statusCodes.serviceUnavailable)
+    expect(response.statusCode).toBe(statusCodes.internalServerError)
     expect(load(response.result as unknown as string)('body').text()).toContain(
-      'Something went wrong'
+      'Sorry, there is a problem with the service'
     )
   })
 
@@ -556,23 +559,31 @@ describe('allow-list administration access refusals', () => {
     vi.mocked(replaceGrantAllowList).mockResolvedValue(view)
   })
 
-  test.each(['GET', 'POST'] as const)(
-    '%s explains that GAS could not determine the roles',
-    async (method) => {
-      const rolesUnavailable = gasError(503, {
-        errorCode: 'CASEWORKING_ROLES_UNAVAILABLE'
-      })
-      vi.mocked(getGrantAllowList).mockRejectedValue(rolesUnavailable)
-      vi.mocked(replaceGrantAllowList).mockRejectedValue(rolesUnavailable)
+  test('GET explains that GAS could not determine the roles', async () => {
+    vi.mocked(getGrantAllowList).mockRejectedValue(
+      gasError(503, { errorCode: 'CASEWORKING_ROLES_UNAVAILABLE' })
+    )
 
-      const response = await request(method)
+    const response = await request('GET')
 
-      expect(response.statusCode).toBe(statusCodes.serviceUnavailable)
-      expect(
-        load(response.result as unknown as string)('body').text()
-      ).toContain(unavailable)
-    }
-  )
+    expect(response.statusCode).toBe(statusCodes.serviceUnavailable)
+    expect(load(response.result as unknown as string)('body').text()).toContain(
+      unavailable
+    )
+  })
+
+  test('POST explains that GAS could not determine the roles', async () => {
+    vi.mocked(replaceGrantAllowList).mockRejectedValue(
+      gasError(503, { errorCode: 'CASEWORKING_ROLES_UNAVAILABLE' })
+    )
+
+    const response = await request('POST')
+
+    expect(response.statusCode).toBe(statusCodes.serviceUnavailable)
+    expect(load(response.result as unknown as string)('body').text()).toContain(
+      unavailable
+    )
+  })
 
   test.each(['GET', 'POST'] as const)(
     '%s forbids administration when GAS refuses it',
@@ -593,9 +604,7 @@ describe('allow-list administration access refusals', () => {
     ['GET', 404],
     ['GET', 502],
     ['GET', 503],
-    ['POST', 404],
-    ['POST', 502],
-    ['POST', 503]
+    ['POST', 404]
   ] as const)('%s preserves GAS %i', async (method, statusCode) => {
     const error = Boom.boomify(new Error('GAS failure'), { statusCode })
     vi.mocked(getGrantAllowList).mockRejectedValue(error)
@@ -609,19 +618,35 @@ describe('allow-list administration access refusals', () => {
     ).not.toContain(unavailable)
   })
 
-  test.each(['GET', 'POST'] as const)(
-    '%s keeps a GAS 503 naming another error code on the generic error page',
-    async (method) => {
+  test.each([
+    ['GET', statusCodes.serviceUnavailable],
+    ['POST', statusCodes.internalServerError]
+  ] as const)(
+    '%s keeps a GAS 503 naming another error code off the roles page',
+    async (method, statusCode) => {
       const error = gasError(503, { errorCode: 'CONFIGURATION_UNAVAILABLE' })
       vi.mocked(getGrantAllowList).mockRejectedValue(error)
       vi.mocked(replaceGrantAllowList).mockRejectedValue(error)
 
       const response = await request(method)
 
-      expect(response.statusCode).toBe(statusCodes.serviceUnavailable)
+      expect(response.statusCode).toBe(statusCode)
       expect(
         load(response.result as unknown as string)('body').text()
       ).not.toContain(unavailable)
+    }
+  )
+
+  test.each([502, 503])(
+    'POST shows the service problem page for a GAS %i',
+    async (statusCode) => {
+      vi.mocked(replaceGrantAllowList).mockRejectedValue(
+        Boom.boomify(new Error('GAS failure'), { statusCode })
+      )
+
+      const response = await request('POST')
+
+      expect(response.statusCode).toBe(statusCodes.internalServerError)
     }
   )
 
@@ -633,7 +658,7 @@ describe('allow-list administration access refusals', () => {
 
     const response = await request('POST')
 
-    expect(response.statusCode).toBe(statusCodes.serviceUnavailable)
+    expect(response.statusCode).toBe(statusCodes.internalServerError)
     expect(
       load(response.result as unknown as string)('body').text()
     ).not.toContain(unavailable)

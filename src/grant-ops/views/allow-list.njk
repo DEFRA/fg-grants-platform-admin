@@ -19,6 +19,13 @@
         }) }}
       {% endif %}
 
+      {% if notice %}
+        {{ govukNotificationBanner({
+          text: notice,
+          attributes: { "data-testid": "settings-changed-notice" }
+        }) }}
+      {% endif %}
+
       {% if errorSummary | length %}
         {{ govukErrorSummary({
           titleText: "There is a problem",
@@ -40,6 +47,7 @@
 
         <div class="govuk-tabs__panel" id="grant-setup">
           <form method="post" action="{{ settingsFormAction }}" novalidate>
+            <input type="hidden" name="revision" value="{{ settings.revision }}">
             {{ govukRadios({
               name: "status",
               idPrefix: "grant-status",
@@ -51,7 +59,7 @@
                 { value: "closed", text: "Closed", checked: settings.open === false }
               ]
             }) }}
-            {{ govukButton({ text: "Save changes" }) }}
+            {{ govukButton({ text: "Save changes", preventDoubleClick: true }) }}
           </form>
         </div>
 
@@ -60,6 +68,7 @@
           <p class="govuk-body" data-testid="allow-list-explanation">Leave both boxes empty and anyone can apply. Otherwise, only applicants with an SBI or CRN listed here can apply.</p>
 
           <form method="post" action="{{ formAction }}" novalidate>
+            <input type="hidden" name="revision" value="{{ form.revision }}">
             {% for field in [form.sbi, form.crn] %}
               {{ govukTextarea({
                 id: field.key,
@@ -78,7 +87,7 @@
             {% endfor %}
 
             <div class="govuk-button-group">
-              {{ govukButton({ text: "Save allow list" }) }}
+              {{ govukButton({ text: "Save allow list", preventDoubleClick: true }) }}
               {{ govukButton({
                 text: "Reset changes",
                 href: resetHref,

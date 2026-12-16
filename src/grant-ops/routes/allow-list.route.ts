@@ -1,4 +1,3 @@
-import Boom from '@hapi/boom'
 import type { Request, ResponseToolkit, ServerRoute } from '@hapi/hapi'
 import Joi from 'joi'
 
@@ -6,6 +5,7 @@ import {
   isCaseworkingRolesUnavailable,
   toGasRefusal
 } from '../use-cases/gas-refusal.ts'
+import { toSaveFailure } from '../use-cases/save-failure.ts'
 import { getGrantSettingsUseCase } from '../use-cases/grant-settings.use-case.ts'
 import { getAllowListUseCase } from '../use-cases/get-allow-list.use-case.ts'
 import type {
@@ -15,12 +15,21 @@ import type {
 import { replaceAllowListUseCase } from '../use-cases/replace-allow-list.use-case.ts'
 import {
   allowListActiveTabKey,
+  allowListNotSavedMessage,
   allowListSavedKey,
+  saveProblemMessage,
+  settingsChangedKey,
   toAdminHref,
   toAllowListInvalidPage,
   toAllowListPage,
   toAllowListRefusalPage
 } from '../view-models/allow-list-page.view-model.ts'
+import { toGasRevision } from '../view-models/settings-revision.view-model.ts'
+import {
+  refuseAdministration,
+  respondToSaveError,
+  respondToSaveRefusal
+} from '../view-models/save-responses.view-model.ts'
 import {
   rolesUnavailablePage,
   rolesUnavailableStatusCode
@@ -34,7 +43,8 @@ const params = Joi.object({ code: Joi.string().required() })
 
 const payload = Joi.object({
   sbi: Joi.string().allow('').required(),
-  crn: Joi.string().allow('').required()
+  crn: Joi.string().allow('').required(),
+  revision: Joi.any()
 }).unknown(false)
 
 const forbidden = 403
@@ -44,12 +54,6 @@ const viewRolesUnavailable = (h: ResponseToolkit) =>
     .view('roles-unavailable', rolesUnavailablePage)
     .code(rolesUnavailableStatusCode)
 
-const refuseAdministration = () => {
-  throw Boom.forbidden(
-    'You do not have access to administration for this grant'
-  )
-}
-
 /** GAS refuses administration with a 403, and answers a 503 naming the roles lookup when it cannot tell. */
 const respondToAdministrationFailure = (h: ResponseToolkit, error: unknown) => {
   if (isCaseworkingRolesUnavailable(error)) {
@@ -57,7 +61,7 @@ const respondToAdministrationFailure = (h: ResponseToolkit, error: unknown) => {
   }
 
   if (toGasRefusal(error)?.statusCode === forbidden) {
-    return refuseAdministration()
+    throw refuseAdministration()
   }
 
   throw error
@@ -86,12 +90,13 @@ export const viewAllowListRoute: ServerRoute = {
     try {
       const view = await getAllowListUseCase(code)
       const [saved] = request.yar.flash(allowListSavedKey)
+      const [notice] = request.yar.flash(settingsChangedKey)
       const [activeTab] = request.yar.flash(allowListActiveTabKey)
 
       return await renderAllowListPage(
         h,
         code,
-        toAllowListPage(code, view, { saved, activeTab })
+        toAllowListPage(code, view, { saved, activeTab, notice })
       )
     } catch (error) {
       return respondToAdministrationFailure(h, error)
@@ -122,13 +127,23 @@ export const resetAllowListRoute: ServerRoute = {
  * defensive fallback for anything else (an unshaped 400, or an unexpected
  * refusal shape).
  */
-const renderGenericRefusal = async (h: ResponseToolkit, code: string) => {
+const renderGenericRefusal = async (
+  h: ResponseToolkit,
+  code: string,
+  message: string
+) => {
   const view = await getAllowListUseCase(code)
 
-  return renderAllowListPage(h, code, toAllowListRefusalPage(code, view), 400)
+  return renderAllowListPage(
+    h,
+    code,
+    toAllowListRefusalPage(code, view, message),
+    400
+  )
 }
 
 const respondToOutcome = (
+  request: Request,
   h: ResponseToolkit,
   code: string,
   outcome: Exclude<ReplaceAllowListOutcome, { outcome: 'saved' }>
@@ -144,15 +159,19 @@ const respondToOutcome = (
 
   const { refusal } = outcome
 
-  if (refusal.statusCode === 404) {
-    throw Boom.notFound()
+  const handled = respondToSaveRefusal(request, h, code, refusal)
+
+  if (handled) {
+    return handled
   }
 
-  if (refusal.statusCode === forbidden) {
-    return refuseAdministration()
-  }
-
-  return renderGenericRefusal(h, code)
+  return renderGenericRefusal(
+    h,
+    code,
+    toSaveFailure(refusal) === 'invalid-request'
+      ? saveProblemMessage
+      : allowListNotSavedMessage
+  )
 }
 
 export const replaceAllowListRoute: ServerRoute = {
@@ -164,20 +183,28 @@ export const replaceAllowListRoute: ServerRoute = {
     // Permission is enforced by the real write below, not by a discarded
     // read here: GAS enforces access on every call, so a local pre-check
     // would only duplicate a decision GAS already makes for real.
-    const form = request.payload as AllowListFormSubmission
+    const { revision: field, ...entries } = request.payload as {
+      sbi: string
+      crn: string
+      revision?: string
+    }
+    const form: AllowListFormSubmission = {
+      ...entries,
+      revision: toGasRevision(field)
+    }
 
     try {
       const outcome = await replaceAllowListUseCase(code, form)
 
       if (outcome.outcome === 'saved') {
         request.yar.flash(allowListSavedKey, 'Allow list saved')
-        request.yar.flash(allowListActiveTabKey, 'who-can-apply')
+        request.yar.flash(allowListActiveTabKey, 'grant-setup')
         return h.redirect(toAdminHref(code)).code(303)
       }
 
-      return await respondToOutcome(h, code, outcome)
+      return await respondToOutcome(request, h, code, outcome)
     } catch (error) {
-      return respondToAdministrationFailure(h, error)
+      return respondToSaveError(request, h, code, error)
     }
   }
 }
