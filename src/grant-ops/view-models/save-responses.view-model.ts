@@ -28,6 +28,7 @@ import {
 } from './save-failed-page.view-model.ts'
 
 const seeOther = 303
+const forbidden = 403
 
 export const refuseAdministration = () =>
   Boom.forbidden('You do not have access to administration for this grant')
@@ -116,4 +117,20 @@ export const respondToSaveError = (
     (refusal && respondToSaveRefusal(request, h, code, refusal)) ??
     respondToServiceProblem(request, h, code, error)
   )
+}
+
+/** GAS refuses administration with a 403, and answers a 503 naming the roles lookup when it cannot tell. */
+export const respondToAdministrationFailure = (
+  h: ResponseToolkit,
+  error: unknown
+) => {
+  if (isCaseworkingRolesUnavailable(error)) {
+    return respondToRolesUnavailable(h)
+  }
+
+  if (toGasRefusal(error)?.statusCode === forbidden) {
+    throw refuseAdministration()
+  }
+
+  throw error
 }

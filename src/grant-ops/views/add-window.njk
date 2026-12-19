@@ -1,0 +1,67 @@
+{% extends 'layouts/page.njk' %}
+
+{% from "govuk/components/back-link/macro.njk" import govukBackLink %}
+{% from "govuk/components/button/macro.njk" import govukButton %}
+{% from "govuk/components/error-summary/macro.njk" import govukErrorSummary %}
+{% from "govuk/components/input/macro.njk" import govukInput %}
+
+{% block beforeContent %}
+  {{ govukBackLink({ text: "Back", href: backHref, attributes: { "data-testid": "add-window-back" } }) }}
+{% endblock %}
+
+{% block content %}
+  <div class="govuk-grid-row">
+    <div class="govuk-grid-column-two-thirds">
+      {% if errorSummary | length %}
+        {{ govukErrorSummary({
+          titleText: "There is a problem",
+          errorList: errorSummary,
+          attributes: { "data-testid": "add-window-errors" }
+        }) }}
+      {% endif %}
+
+      <span class="govuk-caption-l" data-testid="add-window-grant">{{ grantName }}</span>
+      <h1 class="govuk-heading-l">Add a window</h1>
+
+      <p class="govuk-body">It cannot overlap with any other window for this grant.</p>
+
+      <form method="post" action="{{ formAction }}" novalidate>
+        <input type="hidden" name="revision" value="{{ revision }}">
+
+        {{ govukInput({
+          id: "name",
+          name: "name",
+          value: values.name,
+          label: { text: "Window name", classes: "govuk-label--s" },
+          hint: { text: "Staff see this name. For example, Round 3 applications" },
+          errorMessage: { text: errors.name } if errors.name else none
+        }) }}
+
+        {{ govukInput({
+          id: "opensAt",
+          name: "opensAt",
+          type: "datetime-local",
+          value: values.opensAt,
+          label: { text: "When does it open?", classes: "govuk-label--s" },
+          attributes: { step: "900" },
+          errorMessage: { text: errors.opensAt } if errors.opensAt else none
+        }) }}
+
+        {{ govukInput({
+          id: "closesAt",
+          name: "closesAt",
+          type: "datetime-local",
+          value: values.closesAt,
+          label: { text: "When does it close?", classes: "govuk-label--s" },
+          attributes: { step: "900" },
+          errorMessage: { text: errors.closesAt } if errors.closesAt else none
+        }) }}
+
+        <div class="govuk-button-group">
+          {{ govukButton({ text: "Save window", preventDoubleClick: true }) }}
+          <a class="govuk-link" href="{{ backHref }}" data-testid="add-window-cancel">Cancel</a>
+        </div>
+      </form>
+    </div>
+  </div>
+{% endblock %}

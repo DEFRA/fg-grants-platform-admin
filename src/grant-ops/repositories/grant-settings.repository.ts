@@ -1,25 +1,53 @@
 import Boom from '@hapi/boom'
 import Joi from 'joi'
 
-import { getFromGas, putToGas } from '../../common/gas.ts'
+import { getFromGas, postToGas, putToGas } from '../../common/gas.ts'
+
+export interface GrantWindowView {
+  id: string
+  name: string
+  /** UTC instants, as GAS stores them. */
+  opensAt: string
+  closesAt: string
+  status: 'upcoming' | 'open' | 'ended'
+}
 
 export interface GrantSettingsView {
   grantCode: string
   open: boolean
   /** Whole-grant revision the page was loaded at; GAS decides whether it still matches. */
   revision: number
+  /** Earliest opening first. */
+  windows: GrantWindowView[]
 }
+
+export interface NewGrantWindow {
+  name: string
+  opensAt: string
+  closesAt: string
+}
+
+const windowSchema = Joi.object({
+  id: Joi.string().required(),
+  name: Joi.string().required(),
+  opensAt: Joi.string().isoDate().required(),
+  closesAt: Joi.string().isoDate().required(),
+  status: Joi.string().valid('upcoming', 'open', 'ended').required()
+}).unknown(true)
 
 const schema = Joi.object({
   grantCode: Joi.string().required(),
   open: Joi.boolean().strict().required(),
-  revision: Joi.number().strict().integer().min(0).required()
+  revision: Joi.number().strict().integer().min(0).required(),
+  windows: Joi.array().items(windowSchema).required()
 })
   .unknown(true)
   .required()
 
-const pathFor = (code: string) =>
-  `/grant-admin/grants/${encodeURIComponent(code)}/settings`
+const grantPath = (code: string) =>
+  `/grant-admin/grants/${encodeURIComponent(code)}`
+
+const pathFor = (code: string) => `${grantPath(code)}/settings`
 
 const validate = (code: string, body: GrantSettingsView): GrantSettingsView => {
   if (
@@ -45,5 +73,17 @@ export const saveGrantSettings = async (
     code,
     await putToGas<GrantSettingsView>(pathFor(code), {
       payload: { open, revision }
+    })
+  )
+
+export const addGrantWindow = async (
+  code: string,
+  window: NewGrantWindow,
+  revision: unknown
+): Promise<GrantSettingsView> =>
+  validate(
+    code,
+    await postToGas<GrantSettingsView>(`${grantPath(code)}/windows`, {
+      payload: { ...window, revision }
     })
   )
