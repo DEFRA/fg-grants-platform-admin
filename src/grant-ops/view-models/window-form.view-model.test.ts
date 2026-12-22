@@ -139,9 +139,7 @@ describe('toAddWindowPage', () => {
   const values = { name: '', opensAt: '', closesAt: '' }
 
   test('has no errors by default', () => {
-    expect(
-      toAddWindowPage('woodland', 'Woodland', { revision: 5, values })
-    ).toMatchObject({
+    expect(toAddWindowPage('woodland', { revision: 5, values })).toMatchObject({
       pageTitle: 'Add a window',
       errorSummary: [],
       backHref: '/grant-ops/grants/woodland/admin',
@@ -150,7 +148,7 @@ describe('toAddWindowPage', () => {
   })
 
   test('shows the first message on each field and all of them in the summary', () => {
-    const page = toAddWindowPage('woodland', 'Woodland', {
+    const page = toAddWindowPage('woodland', {
       revision: 5,
       values,
       errors: [
@@ -165,7 +163,7 @@ describe('toAddWindowPage', () => {
   })
 
   test('explains a refusal as a whole', () => {
-    const page = toAddWindowPage('woodland', 'Woodland', {
+    const page = toAddWindowPage('woodland', {
       revision: 5,
       values,
       notSaved: 'Nope'

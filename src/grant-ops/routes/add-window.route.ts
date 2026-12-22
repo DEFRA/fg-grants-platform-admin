@@ -2,7 +2,6 @@ import type { Request, ResponseToolkit, ServerRoute } from '@hapi/hapi'
 import Joi from 'joi'
 
 import { toGasRefusal } from '../use-cases/gas-refusal.ts'
-import { getGrantNameUseCase } from '../use-cases/grant-name.use-case.ts'
 import {
   addGrantWindowUseCase,
   getGrantSettingsUseCase
@@ -58,10 +57,7 @@ const renderForm = async (
   }
 ) =>
   h
-    .view(
-      'add-window',
-      toAddWindowPage(code, await getGrantNameUseCase(code), options)
-    )
+    .view('add-window', toAddWindowPage(code, options))
     .code(options.errors?.length || options.notSaved ? badRequest : 200)
 
 export const viewAddWindowRoute: ServerRoute = {

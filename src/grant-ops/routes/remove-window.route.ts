@@ -2,7 +2,6 @@ import type { Request, ResponseToolkit, ServerRoute } from '@hapi/hapi'
 import Joi from 'joi'
 
 import { toGasRefusal } from '../use-cases/gas-refusal.ts'
-import { getGrantNameUseCase } from '../use-cases/grant-name.use-case.ts'
 import {
   getGrantWindowUseCase,
   removeGrantWindowUseCase
@@ -52,10 +51,7 @@ const renderConfirmation = async (
     return h
       .view(
         'remove-window',
-        toRemoveWindowPage(code, await getGrantNameUseCase(code), window, {
-          revision,
-          notSaved
-        })
+        toRemoveWindowPage(code, window, { revision, notSaved })
       )
       .code(notSaved ? badRequest : 200)
   } catch (error) {

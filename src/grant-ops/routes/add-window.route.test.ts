@@ -87,8 +87,17 @@ describe('viewAddWindowRoute', () => {
     const $ = load(response.payload)
     expect(response.statusCode).toBe(200)
     expect($('title').text()).toContain('Add a window')
-    expect($('.govuk-caption-l').text()).toBe('Woodland Management Plan')
+    expect($('.govuk-caption-l').text()).toBe('Grant code woodland')
     expect($('h1').text()).toBe('Add a window')
+    expect(
+      $('label.govuk-label--m')
+        .map((_i, l) => $(l).text().trim())
+        .get()
+    ).toStrictEqual([
+      'Window name',
+      'When does it open?',
+      'When does it close?'
+    ])
     expect($('main').text()).toContain(
       'It cannot overlap with any other window for this grant.'
     )

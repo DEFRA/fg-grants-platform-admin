@@ -1,5 +1,5 @@
 import type { GrantWindowView } from '../repositories/grant-settings.repository.ts'
-import { toAdminHref } from './allow-list-page.view-model.ts'
+import { toAdminHref, toGrantCaption } from './allow-list-page.view-model.ts'
 import { statusColours, statusLabels } from './window-status.view-model.ts'
 import { formatUkDateTime } from './window-time.view-model.ts'
 
@@ -14,7 +14,7 @@ export const toWindowRemovedNotice = (name: string): string =>
 
 export interface RemoveWindowPage {
   pageTitle: string
-  grantName: string
+  grantCaption: string
   windowName: string
   opens: string
   closes: string
@@ -28,12 +28,11 @@ export interface RemoveWindowPage {
 
 export const toRemoveWindowPage = (
   code: string,
-  grantName: string,
   window: GrantWindowView,
   { revision, notSaved }: { revision: unknown; notSaved?: string }
 ): RemoveWindowPage => ({
   pageTitle: `${notSaved ? 'Error: ' : ''}Are you sure you want to remove ${window.name}?`,
-  grantName,
+  grantCaption: toGrantCaption(code),
   windowName: window.name,
   opens: formatUkDateTime(window.opensAt),
   closes: formatUkDateTime(window.closesAt),

@@ -1,4 +1,4 @@
-import { toAdminHref } from './allow-list-page.view-model.ts'
+import { toAdminHref, toGrantCaption } from './allow-list-page.view-model.ts'
 import {
   formatUkDateTime,
   formatUkDateTimeInSentence,
@@ -203,7 +203,7 @@ export const toWindowAddedNotice = (name: string): string =>
 
 export interface AddWindowPage {
   pageTitle: string
-  grantName: string
+  grantCaption: string
   backHref: string
   formAction: string
   revision: unknown
@@ -218,7 +218,6 @@ export const toAddWindowHref = (code: string): string =>
 /** The first message on each field, and every message in the summary. */
 export const toAddWindowPage = (
   code: string,
-  grantName: string,
   {
     revision,
     values,
@@ -245,7 +244,7 @@ export const toAddWindowPage = (
 
   return {
     pageTitle: `${summary.length > 0 ? 'Error: ' : ''}Add a window`,
-    grantName,
+    grantCaption: toGrantCaption(code),
     backHref: toAdminHref(code),
     formAction: toAddWindowHref(code),
     revision,

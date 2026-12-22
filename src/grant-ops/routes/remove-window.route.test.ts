@@ -100,7 +100,7 @@ describe('viewRemoveWindowRoute', () => {
     expect($('h1').text()).toBe(
       'Are you sure you want to remove Round 2B applications?'
     )
-    expect($('.govuk-caption-l').text()).toBe('Woodland Management Plan')
+    expect($('.govuk-caption-l').text()).toBe('Grant code woodland')
     const rows = $('.govuk-summary-list__row')
       .map((_i, row) => [
         [$(row).find('dt').text().trim(), $(row).find('dd').text().trim()]

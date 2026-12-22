@@ -115,3 +115,6 @@ export const toAllowListRefusalPage = (
     errorSummary: [{ text: message }],
     saved: undefined
   })
+
+/** The caption above a window page's heading, as the screens show it. */
+export const toGrantCaption = (code: string): string => `Grant code ${code}`
