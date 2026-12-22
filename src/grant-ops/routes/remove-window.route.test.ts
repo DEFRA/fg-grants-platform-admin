@@ -152,9 +152,7 @@ describe('viewRemoveWindowRoute', () => {
   })
 
   test('says Page not found when the window has gone', async () => {
-    vi.mocked(getFromGas).mockRejectedValue(
-      gasRefusal(404, 'GRANT_WINDOW_NOT_FOUND')
-    )
+    vi.mocked(getFromGas).mockRejectedValue(gasRefusal(404))
     const response = await get()
     expect(response.statusCode).toBe(404)
     expect(response.payload).toContain('Page not found')
@@ -237,9 +235,7 @@ describe('removeWindowRoute', () => {
   })
 
   test('says Page not found when GAS no longer has the window', async () => {
-    vi.mocked(postToGas).mockRejectedValue(
-      gasRefusal(404, 'GRANT_WINDOW_NOT_FOUND')
-    )
+    vi.mocked(postToGas).mockRejectedValue(gasRefusal(404))
     const response = await post(typed)
     expect(response.statusCode).toBe(404)
     expect(response.payload).toContain('Page not found')
