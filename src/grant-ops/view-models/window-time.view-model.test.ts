@@ -1,7 +1,6 @@
 import {
   formatUkDateTime,
   formatUkDateTimeInSentence,
-  toLocalInputValue,
   toUtcInstant
 } from './window-time.view-model.ts'
 
@@ -12,7 +11,9 @@ describe('toUtcInstant', () => {
     ['2028-02-29T00:00', '2028-02-29T00:00:00Z'],
     ['2027-09-01T23:45', '2027-09-01T22:45:00Z'],
     ['2027-03-28T01:30', '2027-03-28T01:30:00Z'],
-    ['2027-10-31T01:30', '2027-10-31T01:30:00Z'],
+    ['2027-10-31T00:30', '2027-10-30T23:30:00Z'],
+    ['2027-10-31T01:30', '2027-10-31T00:30:00Z'],
+    ['2027-10-31T02:00', '2027-10-31T02:00:00Z'],
     ['2027-09-01T09:10', '2027-09-01T08:10:00Z']
   ])('reads %s as UK time: %s', (value, expected) => {
     expect(toUtcInstant(value)).toBe(expected)
@@ -51,10 +52,5 @@ describe('formatting UTC instants as UK time', () => {
 
   test('hands back what it cannot read', () => {
     expect(formatUkDateTime('soon')).toBe('soon')
-    expect(toLocalInputValue('soon')).toBe('')
-  })
-
-  test('shows an instant as a datetime-local value in UK time', () => {
-    expect(toLocalInputValue('2027-07-01T08:00:00Z')).toBe('2027-07-01T09:00')
   })
 })

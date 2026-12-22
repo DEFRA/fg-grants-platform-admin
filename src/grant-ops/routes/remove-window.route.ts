@@ -2,6 +2,7 @@ import type { Request, ResponseToolkit, ServerRoute } from '@hapi/hapi'
 import Joi from 'joi'
 
 import { toGasRefusal } from '../use-cases/gas-refusal.ts'
+import { toSaveFailure } from '../use-cases/save-failure.ts'
 import {
   getGrantWindowUseCase,
   removeGrantWindowUseCase
@@ -94,7 +95,7 @@ export const removeWindowRoute: ServerRoute = {
           request,
           h,
           target,
-          refusal.statusCode === badRequest && !refusal.errorCode
+          toSaveFailure(refusal) === 'invalid-request'
             ? saveProblemMessage
             : windowNotRemovedMessage
         )
