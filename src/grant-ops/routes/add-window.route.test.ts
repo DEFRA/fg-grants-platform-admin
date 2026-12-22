@@ -171,9 +171,16 @@ describe('addWindowRoute', () => {
       'Round 3',
       '1 July 2027, 9am',
       '1 August 2027, 9am',
-      'Upcoming'
+      'Upcoming',
+      'Remove Round 3'
     ])
     expect($('[data-testid="add-window-link"]').attr('href')).toBe(url)
+    expect($('[data-testid="remove-window-link"]').attr('href')).toBe(
+      `${adminUrl}/windows/a1b2/remove`
+    )
+    expect($('[data-testid="remove-window-link"]').text()).toBe(
+      'Remove Round 3'
+    )
   })
 
   test('says when a grant has no windows', async () => {

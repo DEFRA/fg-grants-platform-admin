@@ -1,18 +1,8 @@
 import type { GrantWindowView } from '../repositories/grant-settings.repository.ts'
 import { toAddWindowHref } from './window-form.view-model.ts'
+import { toRemoveWindowHref } from './remove-window.view-model.ts'
+import { statusColours, statusLabels } from './window-status.view-model.ts'
 import { formatUkDateTime } from './window-time.view-model.ts'
-
-const statusLabels: Record<GrantWindowView['status'], string> = {
-  upcoming: 'Upcoming',
-  open: 'Open',
-  ended: 'Ended'
-}
-
-const statusColours: Record<GrantWindowView['status'], string> = {
-  upcoming: 'blue',
-  open: 'green',
-  ended: 'grey'
-}
 
 export interface WindowRow {
   name: string
@@ -20,6 +10,7 @@ export interface WindowRow {
   closes: string
   status: string
   statusColour: string
+  removeHref: string
 }
 
 export interface WindowsSection {
@@ -32,12 +23,13 @@ export const toWindowsSection = (
   code: string,
   windows: GrantWindowView[]
 ): WindowsSection => ({
-  rows: windows.map(({ name, opensAt, closesAt, status }) => ({
+  rows: windows.map(({ id, name, opensAt, closesAt, status }) => ({
     name,
     opens: formatUkDateTime(opensAt),
     closes: formatUkDateTime(closesAt),
     status: statusLabels[status],
-    statusColour: statusColours[status]
+    statusColour: statusColours[status],
+    removeHref: toRemoveWindowHref(code, id)
   })),
   addHref: toAddWindowHref(code)
 })

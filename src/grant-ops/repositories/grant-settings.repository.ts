@@ -21,6 +21,11 @@ export interface GrantSettingsView {
   windows: GrantWindowView[]
 }
 
+export interface GrantWindowDetail {
+  revision: number
+  window: GrantWindowView
+}
+
 export interface NewGrantWindow {
   name: string
   opensAt: string
@@ -85,5 +90,43 @@ export const addGrantWindow = async (
     code,
     await postToGas<GrantSettingsView>(`${grantPath(code)}/windows`, {
       payload: { ...window, revision }
+    })
+  )
+
+const windowDetailSchema = Joi.object({
+  revision: Joi.number().strict().integer().min(0).required(),
+  window: windowSchema.required()
+})
+  .unknown(true)
+  .required()
+
+const windowPath = (code: string, windowId: string) =>
+  `${grantPath(code)}/windows/${encodeURIComponent(windowId)}`
+
+export const getGrantWindow = async (
+  code: string,
+  windowId: string
+): Promise<GrantWindowDetail> => {
+  const body = await getFromGas<GrantWindowDetail>(windowPath(code, windowId))
+
+  if (
+    windowDetailSchema.validate(body, { convert: false }).error ||
+    body.window.id !== windowId
+  ) {
+    throw Boom.badGateway('GAS returned an invalid grant window')
+  }
+
+  return body
+}
+
+export const removeGrantWindow = async (
+  code: string,
+  windowId: string,
+  revision: unknown
+): Promise<GrantSettingsView> =>
+  validate(
+    code,
+    await postToGas<GrantSettingsView>(`${windowPath(code, windowId)}/remove`, {
+      payload: { revision }
     })
   )
