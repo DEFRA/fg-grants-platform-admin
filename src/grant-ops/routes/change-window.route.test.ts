@@ -210,12 +210,19 @@ describe('changeWindowRoute', () => {
   })
 
   test('refuses an unreadable form without calling GAS, keeping what was typed', async () => {
-    const response = await post({ ...typed, name: '  ', opensAt: '' })
+    const response = await post({
+      ...typed,
+      name: '  ',
+      opensAt: '',
+      closesAt: '2027-10-02T00:00'
+    })
     const $ = load(response.payload)
     expect(response.statusCode).toBe(400)
     expect($('title').text()).toContain('Error: Change Round 2B applications')
     expect($('.govuk-error-summary').text()).toContain('Enter a window name')
-    expect($('#closesAt').val()).toBe('2027-10-01T00:00')
+    expect($('#name').val()).toBe('  ')
+    expect($('#opensAt').val()).toBe('')
+    expect($('#closesAt').val()).toBe('2027-10-02T00:00')
     expect(putToGas).not.toHaveBeenCalled()
   })
 
@@ -231,7 +238,7 @@ describe('changeWindowRoute', () => {
     'shows GAS %s %s as a GOV.UK message, keeping what was typed',
     async (field, errorCode, message) => {
       vi.mocked(putToGas).mockRejectedValue(invalid({ [field]: [errorCode] }))
-      const response = await post(typed)
+      const response = await post({ ...typed, closesAt: '2027-10-02T00:00' })
       const $ = load(response.payload)
       expect(response.statusCode).toBe(400)
       expect($('.govuk-error-summary a').attr('href')).toBe(`#${field}`)
@@ -239,6 +246,7 @@ describe('changeWindowRoute', () => {
       expect($(`#${field}-error`).text()).toContain(message)
       expect($('#name').val()).toBe(typed.name)
       expect($('#opensAt').val()).toBe(typed.opensAt)
+      expect($('#closesAt').val()).toBe('2027-10-02T00:00')
       expect($('h1').text()).toBe('Change Round 2B applications')
     }
   )
