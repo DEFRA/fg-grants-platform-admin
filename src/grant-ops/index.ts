@@ -22,6 +22,10 @@ import {
   viewAddWindowRoute
 } from './routes/add-window.route.ts'
 import {
+  changeWindowRoute,
+  viewChangeWindowRoute
+} from './routes/change-window.route.ts'
+import {
   removeWindowRoute,
   viewRemoveWindowRoute
 } from './routes/remove-window.route.ts'
@@ -81,6 +85,8 @@ export const grantOps = {
             saveGrantSettingsRoute,
             viewAddWindowRoute,
             addWindowRoute,
+            viewChangeWindowRoute,
+            changeWindowRoute,
             viewRemoveWindowRoute,
             removeWindowRoute,
             viewClaimsRoute,

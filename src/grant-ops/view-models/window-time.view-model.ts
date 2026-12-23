@@ -91,3 +91,10 @@ export const formatUkDateTime = (instant: string, separator = ', '): string => {
 /** The same, for a sentence: "1 May 2027 at 12am". */
 export const formatUkDateTimeInSentence = (instant: string): string =>
   formatUkDateTime(instant, ' at ')
+
+/** A UTC instant as the value a datetime-local input shows, in UK time. */
+export const toLocalInputValue = (instant: string): string => {
+  const uk = toUkDate(instant)
+
+  return uk ? format(uk, "yyyy-MM-dd'T'HH:mm") : ''
+}

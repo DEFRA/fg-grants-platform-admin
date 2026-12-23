@@ -119,6 +119,19 @@ export const getGrantWindow = async (
   return body
 }
 
+export const changeGrantWindow = async (
+  code: string,
+  windowId: string,
+  window: NewGrantWindow,
+  revision: unknown
+): Promise<GrantSettingsView> =>
+  validate(
+    code,
+    await putToGas<GrantSettingsView>(windowPath(code, windowId), {
+      payload: { ...window, revision }
+    })
+  )
+
 export const removeGrantWindow = async (
   code: string,
   windowId: string,

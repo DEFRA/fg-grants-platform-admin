@@ -1,5 +1,6 @@
 import type { GrantWindowView } from '../repositories/grant-settings.repository.ts'
 import { toAddWindowHref } from './window-form.view-model.ts'
+import { toChangeWindowHref } from './change-window.view-model.ts'
 import { toRemoveWindowHref } from './remove-window.view-model.ts'
 import { statusColours, statusLabels } from './window-status.view-model.ts'
 import { formatUkDateTime } from './window-time.view-model.ts'
@@ -10,6 +11,7 @@ export interface WindowRow {
   closes: string
   status: string
   statusColour: string
+  changeHref: string
   removeHref: string
 }
 
@@ -29,6 +31,7 @@ export const toWindowsSection = (
     closes: formatUkDateTime(closesAt),
     status: statusLabels[status],
     statusColour: statusColours[status],
+    changeHref: toChangeWindowHref(code, id),
     removeHref: toRemoveWindowHref(code, id)
   })),
   addHref: toAddWindowHref(code)

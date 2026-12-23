@@ -1,23 +1,17 @@
 import type { Request, ResponseToolkit, ServerRoute } from '@hapi/hapi'
 import Joi from 'joi'
 
-import { toGasRefusal } from '../use-cases/gas-refusal.ts'
 import {
   addGrantWindowUseCase,
   getGrantSettingsUseCase
 } from '../use-cases/grant-settings.use-case.ts'
-import { toSaveFailure } from '../use-cases/save-failure.ts'
 import {
   allowListActiveTabKey,
   allowListSavedKey,
-  saveProblemMessage,
   toAdminHref
 } from '../view-models/allow-list-page.view-model.ts'
-import {
-  respondToAdministrationFailure,
-  respondToSaveError,
-  respondToSaveRefusal
-} from '../view-models/save-responses.view-model.ts'
+import { respondToAdministrationFailure } from '../view-models/save-responses.view-model.ts'
+import { respondToWindowRefusal } from '../view-models/window-save-responses.view-model.ts'
 import { toGasRevision } from '../view-models/settings-revision.view-model.ts'
 import type {
   WindowFormError,
@@ -26,9 +20,7 @@ import type {
 import {
   readWindowForm,
   toAddWindowPage,
-  toGasWindowErrors,
-  toWindowAddedNotice,
-  windowNotSavedMessage
+  toWindowAddedNotice
 } from '../view-models/window-form.view-model.ts'
 
 const path = '/grant-ops/grants/{code}/admin/windows/new'
@@ -42,7 +34,6 @@ const payload = Joi.object({
 }).unknown(false)
 const seeOther = 303
 const badRequest = 400
-const validationFailed = 'GRANT_WINDOW_VALIDATION_FAILED'
 
 const emptyForm: WindowFormValues = { name: '', opensAt: '', closesAt: '' }
 
@@ -77,42 +68,6 @@ export const viewAddWindowRoute: ServerRoute = {
   }
 }
 
-const respondToRefusal = async (
-  request: Request,
-  h: ResponseToolkit,
-  code: string,
-  revision: unknown,
-  values: WindowFormValues,
-  error: unknown
-) => {
-  const refusal = toGasRefusal(error)
-
-  if (!refusal) {
-    return respondToSaveError(request, h, code, error)
-  }
-
-  const errors =
-    refusal.statusCode === badRequest && refusal.errorCode === validationFailed
-      ? toGasWindowErrors(refusal.body)
-      : []
-
-  if (errors.length > 0) {
-    return renderForm(h, code, { revision, values, errors })
-  }
-
-  return (
-    respondToSaveRefusal(request, h, code, refusal) ??
-    renderForm(h, code, {
-      revision,
-      values,
-      notSaved:
-        toSaveFailure(refusal) === 'invalid-request'
-          ? saveProblemMessage
-          : windowNotSavedMessage
-    })
-  )
-}
-
 export const addWindowRoute: ServerRoute = {
   method: 'POST',
   path,
@@ -133,7 +88,9 @@ export const addWindowRoute: ServerRoute = {
     try {
       await addGrantWindowUseCase(code, form.window, revision)
     } catch (error) {
-      return respondToRefusal(request, h, code, revision, values, error)
+      return respondToWindowRefusal(request, h, code, error, (feedback) =>
+        renderForm(h, code, { revision, values, ...feedback })
+      )
     }
 
     request.yar.flash(allowListSavedKey, toWindowAddedNotice(form.window.name))

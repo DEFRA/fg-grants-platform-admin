@@ -83,7 +83,7 @@
                     <td class="govuk-table__cell">{{ row.opens }}</td>
                     <td class="govuk-table__cell">{{ row.closes }}</td>
                     <td class="govuk-table__cell">{{ govukTag({ text: row.status, classes: "govuk-tag--" + row.statusColour }) }}</td>
-                    <td class="govuk-table__cell"><a class="govuk-link" href="{{ row.removeHref }}" data-testid="remove-window-link">Remove<span class="govuk-visually-hidden"> {{ row.name }}</span></a></td>
+                    <td class="govuk-table__cell"><a class="govuk-link govuk-!-margin-right-3" href="{{ row.changeHref }}" data-testid="change-window-link">Change<span class="govuk-visually-hidden"> {{ row.name }}</span></a> <a class="govuk-link" href="{{ row.removeHref }}" data-testid="remove-window-link">Remove<span class="govuk-visually-hidden"> {{ row.name }}</span></a></td>
                   </tr>
                 {% endfor %}
               </tbody>
