@@ -9,6 +9,26 @@ const localValue = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/
 const utcInstant = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/
 const noon = 12
 const hoursPerDay = 24
+// Before this the UK kept local mean time, and years under 1000 have no date to read.
+const earliestYear = 1970
+
+const isRealLocalTime = ([
+  year,
+  month,
+  day,
+  hour,
+  minute
+]: number[]): boolean => {
+  const calendar = new Date(Date.UTC(year, month - 1, day, hour, minute))
+
+  return (
+    calendar.getUTCFullYear() === year &&
+    calendar.getUTCMonth() === month - 1 &&
+    calendar.getUTCDate() === day &&
+    calendar.getUTCHours() === hour &&
+    calendar.getUTCMinutes() === minute
+  )
+}
 
 /**
  * What a datetime-local input sends (no seconds), read as UK time and answered
@@ -23,21 +43,21 @@ export const toUtcInstant = (value: string): string | undefined => {
     return undefined
   }
 
-  const [year, month, day, hour, minute] = parts.slice(1).map(Number)
-  const calendar = new Date(Date.UTC(year, month - 1, day, hour, minute))
-  const isReal =
-    calendar.getUTCFullYear() === year &&
-    calendar.getUTCMonth() === month - 1 &&
-    calendar.getUTCDate() === day &&
-    calendar.getUTCHours() === hour &&
-    calendar.getUTCMinutes() === minute &&
-    hour < hoursPerDay
+  const numbers = parts.slice(1).map(Number)
 
-  if (!isReal) {
+  if (
+    numbers[0] < earliestYear ||
+    numbers[3] >= hoursPerDay ||
+    !isRealLocalTime(numbers)
+  ) {
     return undefined
   }
 
   const instant = fromZonedInput(`${value}:00`, 'earliest', ukZone)
+
+  if (Number.isNaN(instant.getTime())) {
+    return undefined
+  }
 
   return `${instant.toISOString().slice(0, 'YYYY-MM-DDTHH:mm'.length)}:00Z`
 }

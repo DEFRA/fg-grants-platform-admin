@@ -44,7 +44,8 @@ const schema = Joi.object({
   grantCode: Joi.string().required(),
   open: Joi.boolean().strict().required(),
   revision: Joi.number().strict().integer().min(0).required(),
-  windows: Joi.array().items(windowSchema).required()
+  // Until GAS returns windows everywhere, an answer without them has none.
+  windows: Joi.array().items(windowSchema).default([])
 })
   .unknown(true)
   .required()
@@ -55,13 +56,12 @@ const grantPath = (code: string) =>
 const pathFor = (code: string) => `${grantPath(code)}/settings`
 
 const validate = (code: string, body: GrantSettingsView): GrantSettingsView => {
-  if (
-    schema.validate(body, { convert: false }).error ||
-    body.grantCode !== code
-  ) {
+  const { error, value } = schema.validate(body, { convert: false })
+
+  if (error || value.grantCode !== code) {
     throw Boom.badGateway('GAS returned invalid grant settings')
   }
-  return body
+  return value as GrantSettingsView
 }
 
 export const getGrantSettings = async (
