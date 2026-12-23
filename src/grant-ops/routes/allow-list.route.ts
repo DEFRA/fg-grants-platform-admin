@@ -1,10 +1,6 @@
 import type { Request, ResponseToolkit, ServerRoute } from '@hapi/hapi'
 import Joi from 'joi'
 
-import {
-  isCaseworkingRolesUnavailable,
-  toGasRefusal
-} from '../use-cases/gas-refusal.ts'
 import { toSaveFailure } from '../use-cases/save-failure.ts'
 import { getGrantSettingsUseCase } from '../use-cases/grant-settings.use-case.ts'
 import { getAllowListUseCase } from '../use-cases/get-allow-list.use-case.ts'
@@ -24,16 +20,13 @@ import {
   toAllowListPage,
   toAllowListRefusalPage
 } from '../view-models/allow-list-page.view-model.ts'
+import { toWindowsSection } from '../view-models/window-table.view-model.ts'
 import { toGasRevision } from '../view-models/settings-revision.view-model.ts'
 import {
-  refuseAdministration,
+  respondToAdministrationFailure,
   respondToSaveError,
   respondToSaveRefusal
 } from '../view-models/save-responses.view-model.ts'
-import {
-  rolesUnavailablePage,
-  rolesUnavailableStatusCode
-} from '../view-models/roles-unavailable-page.view-model.ts'
 
 interface AllowListParams {
   code: string
@@ -47,39 +40,23 @@ const payload = Joi.object({
   revision: Joi.any()
 }).unknown(false)
 
-const forbidden = 403
-
-const viewRolesUnavailable = (h: ResponseToolkit) =>
-  h
-    .view('roles-unavailable', rolesUnavailablePage)
-    .code(rolesUnavailableStatusCode)
-
-/** GAS refuses administration with a 403, and answers a 503 naming the roles lookup when it cannot tell. */
-const respondToAdministrationFailure = (h: ResponseToolkit, error: unknown) => {
-  if (isCaseworkingRolesUnavailable(error)) {
-    return viewRolesUnavailable(h)
-  }
-
-  if (toGasRefusal(error)?.statusCode === forbidden) {
-    throw refuseAdministration()
-  }
-
-  throw error
-}
-
 const renderAllowListPage = async (
   h: ResponseToolkit,
   code: string,
   page: ReturnType<typeof toAllowListPage>,
   statusCode = 200
-) =>
-  h
+) => {
+  const settings = await getGrantSettingsUseCase(code)
+
+  return h
     .view('allow-list', {
       ...page,
-      settings: await getGrantSettingsUseCase(code),
+      settings,
+      windowsSection: toWindowsSection(code, settings.windows),
       settingsFormAction: `${toAdminHref(code)}/settings`
     })
     .code(statusCode)
+}
 
 export const viewAllowListRoute: ServerRoute = {
   method: 'GET',

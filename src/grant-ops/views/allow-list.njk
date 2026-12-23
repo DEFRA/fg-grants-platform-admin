@@ -5,6 +5,7 @@
 {% from "govuk/components/notification-banner/macro.njk" import govukNotificationBanner %}
 {% from "govuk/components/textarea/macro.njk" import govukTextarea %}
 {% from "govuk/components/radios/macro.njk" import govukRadios %}
+{% from "govuk/components/tag/macro.njk" import govukTag %}
 
 {% block content %}
   <div class="govuk-grid-row">
@@ -61,6 +62,38 @@
             }) }}
             {{ govukButton({ text: "Save changes", preventDoubleClick: true }) }}
           </form>
+
+          <h2 class="govuk-heading-m">Windows</h2>
+          {% if windowsSection.rows | length %}
+            <table class="govuk-table" data-testid="windows-table">
+              <caption class="govuk-table__caption govuk-visually-hidden">Windows</caption>
+              <thead class="govuk-table__head">
+                <tr class="govuk-table__row">
+                  <th scope="col" class="govuk-table__header">Window name</th>
+                  <th scope="col" class="govuk-table__header">Opens</th>
+                  <th scope="col" class="govuk-table__header">Closes</th>
+                  <th scope="col" class="govuk-table__header">Status</th>
+                  <th scope="col" class="govuk-table__header"><span class="govuk-visually-hidden">Actions</span></th>
+                </tr>
+              </thead>
+              <tbody class="govuk-table__body">
+                {% for row in windowsSection.rows %}
+                  <tr class="govuk-table__row">
+                    <td class="govuk-table__cell">{{ row.name }}</td>
+                    <td class="govuk-table__cell">{{ row.opens }}</td>
+                    <td class="govuk-table__cell">{{ row.closes }}</td>
+                    <td class="govuk-table__cell">{{ govukTag({ text: row.status, classes: "govuk-tag--" + row.statusColour }) }}</td>
+                    <td class="govuk-table__cell"><a class="govuk-link" href="{{ row.removeHref }}" data-testid="remove-window-link">Remove<span class="govuk-visually-hidden"> {{ row.name }}</span></a></td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          {% else %}
+            <p class="govuk-body" data-testid="no-windows">This grant has no windows.</p>
+          {% endif %}
+          <p class="govuk-body">
+            <a class="govuk-link" href="{{ windowsSection.addHref }}" data-testid="add-window-link">Add a window</a>
+          </p>
         </div>
 
         <div class="govuk-tabs__panel" id="who-can-apply">

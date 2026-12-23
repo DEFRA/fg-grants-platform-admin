@@ -17,6 +17,14 @@ import {
   resetAllowListRoute,
   viewAllowListRoute
 } from './routes/allow-list.route.ts'
+import {
+  addWindowRoute,
+  viewAddWindowRoute
+} from './routes/add-window.route.ts'
+import {
+  removeWindowRoute,
+  viewRemoveWindowRoute
+} from './routes/remove-window.route.ts'
 import { saveGrantSettingsRoute } from './routes/grant-settings.route.ts'
 import {
   addRequirementRoute,
@@ -71,6 +79,10 @@ export const grantOps = {
             resetAllowListRoute,
             replaceAllowListRoute,
             saveGrantSettingsRoute,
+            viewAddWindowRoute,
+            addWindowRoute,
+            viewRemoveWindowRoute,
+            removeWindowRoute,
             viewClaimsRoute,
             newClaimableItemRoute,
             createClaimableItemRoute,

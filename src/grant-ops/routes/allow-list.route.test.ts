@@ -28,7 +28,8 @@ beforeEach(() => {
   vi.mocked(getGrantSettings).mockImplementation(async (grantCode) => ({
     grantCode,
     open: false,
-    revision: 5
+    revision: 5,
+    windows: []
   }))
 })
 

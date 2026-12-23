@@ -53,13 +53,13 @@ beforeEach(() => {
   revision = 5
   vi.mocked(getFromGas).mockImplementation(async (path) =>
     path.endsWith('/settings')
-      ? { grantCode: 'woodland', open, revision }
+      ? { grantCode: 'woodland', open, revision, windows: [] }
       : { ...allowList, revision }
   )
   vi.mocked(putToGas).mockImplementation(async (_path, options) => {
     open = (options?.payload as { open: boolean }).open
     revision += 1
-    return { grantCode: 'woodland', open, revision }
+    return { grantCode: 'woodland', open, revision, windows: [] }
   })
 })
 afterAll(async () => server.stop())
@@ -107,7 +107,7 @@ describe('Grant setup', () => {
       actor = currentGasActor()
       open = (options?.payload as { open: boolean }).open
       revision += 1
-      return { grantCode: 'woodland', open, revision }
+      return { grantCode: 'woodland', open, revision, windows: [] }
     })
     const response = await post({ status: 'open' })
     expect(response.statusCode).toBe(303)
@@ -235,12 +235,12 @@ describe('Grant setup', () => {
     undefined,
     null,
     {},
-    { grantCode: 'woodland', open: 'false', revision: 5 },
-    { grantCode: 'other', open: true, revision: 5 },
-    { grantCode: 'woodland', open: true },
-    { grantCode: 'woodland', open: true, revision: '5' },
-    { grantCode: 'woodland', open: true, revision: 1.5 },
-    { grantCode: 'woodland', open: true, revision: -1 }
+    { grantCode: 'woodland', open: 'false', revision: 5, windows: [] },
+    { grantCode: 'other', open: true, revision: 5, windows: [] },
+    { grantCode: 'woodland', open: true, windows: [] },
+    { grantCode: 'woodland', open: true, revision: '5', windows: [] },
+    { grantCode: 'woodland', open: true, revision: 1.5, windows: [] },
+    { grantCode: 'woodland', open: true, revision: -1, windows: [] }
   ])(
     'refuses an unreadable or wrong-grant settings response %j',
     async (settings) => {
@@ -370,7 +370,7 @@ describe('Saving grant settings safely', () => {
         ? {
             grantTypes: [{ code: 'woodland', name: 'Woodland Management Plan' }]
           }
-        : { grantCode: 'woodland', open, revision }
+        : { grantCode: 'woodland', open, revision, windows: [] }
     )
     vi.mocked(putToGas).mockRejectedValue(Boom.badGateway())
     const $ = load((await post({ status: 'open', revision: '5' })).payload)

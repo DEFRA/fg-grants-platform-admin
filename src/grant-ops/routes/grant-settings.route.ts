@@ -4,7 +4,10 @@ import Joi from 'joi'
 import { toGasRefusal } from '../use-cases/gas-refusal.ts'
 import { toSaveFailure } from '../use-cases/save-failure.ts'
 import { getAllowListUseCase } from '../use-cases/get-allow-list.use-case.ts'
-import { saveGrantSettingsUseCase } from '../use-cases/grant-settings.use-case.ts'
+import {
+  getGrantSettingsUseCase,
+  saveGrantSettingsUseCase
+} from '../use-cases/grant-settings.use-case.ts'
 import {
   allowListActiveTabKey,
   allowListSavedKey,
@@ -14,6 +17,7 @@ import {
   toAllowListPage
 } from '../view-models/allow-list-page.view-model.ts'
 import { toGasRevision } from '../view-models/settings-revision.view-model.ts'
+import { toWindowsSection } from '../view-models/window-table.view-model.ts'
 import { respondToSaveError } from '../view-models/save-responses.view-model.ts'
 
 const renderSetupError = async (
@@ -24,6 +28,7 @@ const renderSetupError = async (
   message: string
 ) => {
   const view = await getAllowListUseCase(code)
+  const { windows } = await getGrantSettingsUseCase(code)
   return h
     .view('allow-list', {
       ...toAllowListPage(code, view, {
@@ -36,6 +41,7 @@ const renderSetupError = async (
           status === 'open' ? true : status === 'closed' ? false : undefined,
         revision
       },
+      windowsSection: toWindowsSection(code, windows),
       settingsFormAction: `${toAdminHref(code)}/settings`,
       settingsError: message,
       errorSummary: [{ text: message, href: '#grant-status' }]

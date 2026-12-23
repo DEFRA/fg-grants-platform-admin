@@ -1,0 +1,48 @@
+{% extends 'layouts/page.njk' %}
+
+{% from "govuk/components/back-link/macro.njk" import govukBackLink %}
+{% from "govuk/components/button/macro.njk" import govukButton %}
+{% from "govuk/components/error-summary/macro.njk" import govukErrorSummary %}
+{% from "govuk/components/summary-list/macro.njk" import govukSummaryList %}
+{% from "govuk/components/tag/macro.njk" import govukTag %}
+{% from "govuk/components/warning-text/macro.njk" import govukWarningText %}
+
+{% block beforeContent %}
+  {{ govukBackLink({ text: "Back", href: backHref, attributes: { "data-testid": "remove-window-back" } }) }}
+{% endblock %}
+
+{% block content %}
+  <div class="govuk-grid-row">
+    <div class="govuk-grid-column-two-thirds">
+      {% if errorSummary | length %}
+        {{ govukErrorSummary({
+          titleText: "There is a problem",
+          errorList: errorSummary,
+          attributes: { "data-testid": "remove-window-errors" }
+        }) }}
+      {% endif %}
+
+      <span class="govuk-caption-l" data-testid="remove-window-grant">{{ grantCaption }}</span>
+      <h1 class="govuk-heading-l">Are you sure you want to remove {{ windowName }}?</h1>
+
+      {{ govukSummaryList({
+        rows: [
+          { key: { text: "Opens" }, value: { text: opens } },
+          { key: { text: "Closes" }, value: { text: closes } },
+          { key: { text: "Status" }, value: { html: govukTag({ text: status, classes: "govuk-tag--" + statusColour }) } }
+        ]
+      }) }}
+
+      {{ govukWarningText({ text: "You cannot undo this.", iconFallbackText: "Warning" }) }}
+
+      <form method="post" action="{{ formAction }}" novalidate>
+        <input type="hidden" name="revision" value="{{ revision }}">
+        <input type="hidden" name="name" value="{{ windowName }}">
+        <div class="govuk-button-group">
+          {{ govukButton({ text: "Remove window", classes: "govuk-button--warning", preventDoubleClick: true }) }}
+          <a class="govuk-link" href="{{ backHref }}" data-testid="remove-window-cancel">Cancel</a>
+        </div>
+      </form>
+    </div>
+  </div>
+{% endblock %}

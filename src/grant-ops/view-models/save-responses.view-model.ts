@@ -28,6 +28,8 @@ import {
 } from './save-failed-page.view-model.ts'
 
 const seeOther = 303
+const forbidden = 403
+const notFound = 404
 
 export const refuseAdministration = () =>
   Boom.forbidden('You do not have access to administration for this grant')
@@ -48,7 +50,7 @@ export const respondToServiceProblem = async (
     .code(saveFailedStatusCode)
 }
 
-const respondToNoPermission = (request: Request, h: ResponseToolkit) => {
+export const respondToNoPermission = (request: Request, h: ResponseToolkit) => {
   request.logger.warn(`Refused ${request.path}: no administration access`)
 
   return h
@@ -116,4 +118,40 @@ export const respondToSaveError = (
     (refusal && respondToSaveRefusal(request, h, code, refusal)) ??
     respondToServiceProblem(request, h, code, error)
   )
+}
+
+/** GAS refuses administration with a 403, and answers a 503 naming the roles lookup when it cannot tell. */
+export const respondToAdministrationFailure = (
+  h: ResponseToolkit,
+  error: unknown
+) => {
+  if (isCaseworkingRolesUnavailable(error)) {
+    return respondToRolesUnavailable(h)
+  }
+
+  if (toGasRefusal(error)?.statusCode === forbidden) {
+    throw refuseAdministration()
+  }
+
+  throw error
+}
+
+/**
+ * A failed read of one window: gone is "Page not found", no admin role is the
+ * no-permission page, and anything else is as for any administration read.
+ */
+export const respondToWindowReadFailure = (
+  request: Request,
+  h: ResponseToolkit,
+  error: unknown
+) => {
+  const status = toGasRefusal(error)?.statusCode
+
+  if (status === notFound) {
+    throw Boom.notFound()
+  }
+
+  return status === forbidden
+    ? respondToNoPermission(request, h)
+    : respondToAdministrationFailure(h, error)
 }
