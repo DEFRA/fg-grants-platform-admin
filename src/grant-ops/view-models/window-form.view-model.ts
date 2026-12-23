@@ -201,6 +201,30 @@ export const toGasWindowErrors = (body: unknown): WindowFormError[] => {
 export const toWindowAddedNotice = (name: string): string =>
   `${name} window added`
 
+/** The first message on each field, and every message in the summary. */
+export const toFormFeedback = (
+  errors: WindowFormError[],
+  notSaved?: string
+): {
+  errors: Partial<Record<WindowField, string>>
+  errorSummary: { text: string; href?: string }[]
+} => {
+  const fieldErrors: Partial<Record<WindowField, string>> = {}
+
+  for (const { field, text } of errors) {
+    if (field && !fieldErrors[field]) {
+      fieldErrors[field] = text
+    }
+  }
+
+  return {
+    errors: fieldErrors,
+    errorSummary: notSaved
+      ? [{ text: notSaved }]
+      : errors.map(({ text, href }) => ({ text, href }))
+  }
+}
+
 export interface AddWindowPage {
   pageTitle: string
   grantCaption: string
@@ -215,7 +239,6 @@ export interface AddWindowPage {
 export const toAddWindowHref = (code: string): string =>
   `${toAdminHref(code)}/windows/new`
 
-/** The first message on each field, and every message in the summary. */
 export const toAddWindowPage = (
   code: string,
   {
@@ -231,25 +254,15 @@ export const toAddWindowPage = (
     notSaved?: string
   }
 ): AddWindowPage => {
-  const summary = notSaved
-    ? [{ text: notSaved }]
-    : errors.map(({ text, href }) => ({ text, href }))
-  const fieldErrors: AddWindowPage['errors'] = {}
-
-  for (const { field, text } of errors) {
-    if (field && !fieldErrors[field]) {
-      fieldErrors[field] = text
-    }
-  }
+  const feedback = toFormFeedback(errors, notSaved)
 
   return {
-    pageTitle: `${summary.length > 0 ? 'Error: ' : ''}Add a window`,
+    pageTitle: `${feedback.errorSummary.length > 0 ? 'Error: ' : ''}Add a window`,
     grantCaption: toGrantCaption(code),
     backHref: toAdminHref(code),
     formAction: toAddWindowHref(code),
     revision,
     values,
-    errors: fieldErrors,
-    errorSummary: summary
+    ...feedback
   }
 }

@@ -181,8 +181,11 @@ describe('addWindowRoute', () => {
       '1 July 2027, 9am',
       '1 August 2027, 9am',
       'Upcoming',
-      'Remove Round 3'
+      'Change Round 3 Remove Round 3'
     ])
+    expect($('[data-testid="change-window-link"]').attr('href')).toBe(
+      `${adminUrl}/windows/a1b2/change`
+    )
     expect($('[data-testid="add-window-link"]').attr('href')).toBe(url)
     expect($('[data-testid="remove-window-link"]').attr('href')).toBe(
       `${adminUrl}/windows/a1b2/remove`

@@ -1,5 +1,8 @@
-import { getFromGas } from '../../common/gas.ts'
-import { getGrantSettings } from './grant-settings.repository.ts'
+import { getFromGas, putToGas } from '../../common/gas.ts'
+import {
+  changeGrantWindow,
+  getGrantSettings
+} from './grant-settings.repository.ts'
 
 vi.mock(import('../../common/gas.ts'))
 
@@ -55,5 +58,39 @@ describe('getGrantSettings', () => {
     await expect(getGrantSettings('woodland')).rejects.toMatchObject({
       output: { statusCode: 502 }
     })
+  })
+})
+
+describe('changeGrantWindow', () => {
+  const body = {
+    grantCode: 'woodland',
+    open: true,
+    revision: 3,
+    windows: [window]
+  }
+  const changes = {
+    name: 'Round 3B',
+    opensAt: '2027-07-01T09:00:00Z',
+    closesAt: '2027-08-01T09:00:00Z'
+  }
+
+  test('puts the change with the revision and returns the settings', async () => {
+    vi.mocked(putToGas).mockResolvedValue(body)
+
+    await expect(
+      changeGrantWindow('woodland', 'a1', changes, 2)
+    ).resolves.toEqual(body)
+    expect(putToGas).toHaveBeenCalledWith(
+      '/grant-admin/grants/woodland/windows/a1',
+      { payload: { ...changes, revision: 2 } }
+    )
+  })
+
+  test('answers a bad gateway for settings of another grant', async () => {
+    vi.mocked(putToGas).mockResolvedValue({ ...body, grantCode: 'other' })
+
+    await expect(
+      changeGrantWindow('woodland', 'a1', changes, 2)
+    ).rejects.toMatchObject({ output: { statusCode: 502 } })
   })
 })
