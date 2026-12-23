@@ -219,27 +219,48 @@ describe('changeWindowRoute', () => {
     expect(putToGas).not.toHaveBeenCalled()
   })
 
-  test('shows what GAS refused against the fields, keeping what was typed', async () => {
+  test.each([
+    ['name', 'NAME_REQUIRED', 'Enter a window name'],
+    ['opensAt', 'OPENS_AT_INVALID', 'Opening date and time must be real'],
+    [
+      'closesAt',
+      'CLOSES_AT_NOT_AFTER_OPENS_AT',
+      'Closing date and time must be after the opening date and time'
+    ]
+  ])(
+    'shows GAS %s %s as a GOV.UK message, keeping what was typed',
+    async (field, errorCode, message) => {
+      vi.mocked(putToGas).mockRejectedValue(invalid({ [field]: [errorCode] }))
+      const response = await post(typed)
+      const $ = load(response.payload)
+      expect(response.statusCode).toBe(400)
+      expect($('.govuk-error-summary a').attr('href')).toBe(`#${field}`)
+      expect($('.govuk-error-summary a').text()).toBe(message)
+      expect($(`#${field}-error`).text()).toContain(message)
+      expect($('#name').val()).toBe(typed.name)
+      expect($('#opensAt').val()).toBe(typed.opensAt)
+      expect($('h1').text()).toBe('Change Round 2B applications')
+    }
+  )
+
+  test('shows an overlap GAS refused on the opening field', async () => {
     vi.mocked(putToGas).mockRejectedValue(
       invalid({
-        name: 'DUPLICATE_NAME',
         overlaps: [
           {
-            kind: 'OPENS_INSIDE',
-            windowName: 'Round 1',
-            opensAt: '2027-06-01T00:00:00Z',
-            closesAt: '2027-07-15T00:00:00Z'
+            windowId: 'c3d4',
+            name: 'Round 1 applications',
+            opensAt: '2027-02-01T09:00:00Z',
+            closesAt: '2027-07-15T23:00:00Z',
+            overlap: 'OPENS_INSIDE'
           }
         ]
       })
     )
-    const response = await post(typed)
-    const $ = load(response.payload)
-    expect(response.statusCode).toBe(400)
-    expect($('.govuk-error-summary li')).not.toHaveLength(0)
-    expect($('#name').val()).toBe('Round 2C applications')
-    expect($('#opensAt').val()).toBe('2027-07-01T10:00')
-    expect($('h1').text()).toBe('Change Round 2B applications')
+    const $ = load((await post(typed)).payload)
+    expect($('#opensAt-error').text()).toContain(
+      'Opening date and time must be 16 July 2027 at 12am or later, when Round 1 applications closes'
+    )
   })
 
   test('redirects a stale save to Grant setup with the notice, saving nothing', async () => {
@@ -283,6 +304,14 @@ describe('changeWindowRoute', () => {
         ...(revision !== undefined && { revision })
       })
       const $ = load(response.payload)
+      expect(putToGas).toHaveBeenCalledWith(gasWindowPath, {
+        payload: {
+          name: 'Round 2C applications',
+          opensAt: '2027-07-01T09:00:00Z',
+          closesAt: '2027-09-30T23:00:00Z',
+          revision
+        }
+      })
       expect(response.statusCode).toBe(400)
       expect($('.govuk-error-summary').text()).toContain(
         'There was a problem saving your changes. Reload the page and try again'

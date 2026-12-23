@@ -17,9 +17,11 @@ const badRequest = 400
 const validationFailed = 'GRANT_WINDOW_VALIDATION_FAILED'
 
 /**
- * How a refused add or change of a window is answered. GAS naming the fields
- * is shown against them; every other refusal is for the form to explain as a
- * whole, through `render`.
+ * How a refused add or change of a window is answered. It answers by itself
+ * a failure that is not a refusal, GAS naming fields (shown against them), and
+ * the refusals every grant-settings save answers the same way (a stale save, no
+ * permission, a missing window). Only the remaining refusals reach `render`,
+ * for the form to explain as a whole.
  */
 export const respondToWindowRefusal = (
   request: Request,
