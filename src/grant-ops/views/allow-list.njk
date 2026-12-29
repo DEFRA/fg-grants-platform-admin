@@ -35,6 +35,11 @@
         }) }}
       {% endif %}
 
+    </div>
+  </div>
+
+  <div class="govuk-grid-row">
+    <div class="govuk-grid-column-full">
       <div class="govuk-tabs" data-module="govuk-tabs" data-active-tab="{{ activeTab }}">
         <h2 class="govuk-tabs__title">Contents</h2>
         <ul class="govuk-tabs__list">
@@ -47,21 +52,25 @@
         </ul>
 
         <div class="govuk-tabs__panel" id="grant-setup">
-          <form method="post" action="{{ settingsFormAction }}" novalidate>
-            <input type="hidden" name="revision" value="{{ settings.revision }}">
-            {{ govukRadios({
-              name: "status",
-              idPrefix: "grant-status",
-              errorMessage: { text: settingsError } if settingsError else none,
-              fieldset: { legend: { text: "Is this grant open or closed?", classes: "govuk-fieldset__legend--m" } },
-              hint: { text: "Changes take effect when you save." },
-              items: [
-                { value: "open", text: "Open", checked: settings.open === true },
-                { value: "closed", text: "Closed", checked: settings.open === false }
-              ]
-            }) }}
-            {{ govukButton({ text: "Save changes", preventDoubleClick: true }) }}
-          </form>
+          <div class="govuk-grid-row">
+            <div class="govuk-grid-column-two-thirds">
+              <form method="post" action="{{ settingsFormAction }}" novalidate>
+                <input type="hidden" name="revision" value="{{ settings.revision }}">
+                {{ govukRadios({
+                  name: "status",
+                  idPrefix: "grant-status",
+                  errorMessage: { text: settingsError } if settingsError else none,
+                  fieldset: { legend: { text: "Is this grant open or closed?", classes: "govuk-fieldset__legend--m" } },
+                  hint: { text: "Changes take effect when you save." },
+                  items: [
+                    { value: "open", text: "Open", checked: settings.open === true },
+                    { value: "closed", text: "Closed", checked: settings.open === false }
+                  ]
+                }) }}
+                {{ govukButton({ text: "Save changes", preventDoubleClick: true }) }}
+              </form>
+            </div>
+          </div>
 
           <div class="app-windows-heading">
             <h2 class="govuk-heading-m" id="application-windows">Application windows</h2>
@@ -99,38 +108,42 @@
         </div>
 
         <div class="govuk-tabs__panel" id="who-can-apply">
-          <h2 class="govuk-heading-l">Who can apply</h2>
-          <p class="govuk-body" data-testid="allow-list-explanation">Leave both boxes empty and anyone can apply. Otherwise, only applicants with an SBI or CRN listed here can apply.</p>
+          <div class="govuk-grid-row">
+            <div class="govuk-grid-column-two-thirds">
+              <h2 class="govuk-heading-l">Who can apply</h2>
+              <p class="govuk-body" data-testid="allow-list-explanation">Leave both boxes empty and anyone can apply. Otherwise, only applicants with an SBI or CRN listed here can apply.</p>
 
-          <form method="post" action="{{ formAction }}" novalidate>
-            <input type="hidden" name="revision" value="{{ form.revision }}">
-            {% for field in [form.sbi, form.crn] %}
-              {{ govukTextarea({
-                id: field.key,
-                name: field.key,
-                value: field.value,
-                rows: 10,
-                classes: "app-allow-list-input",
-                label: { text: field.label, classes: "govuk-label--s" },
-                hint: { text: field.hint },
-                errorMessage: { text: field.error } if field.error else none,
-                attributes: {
-                  "data-allow-list-input": "",
-                  "data-count-target": field.key + "-hint"
-                }
-              }) }}
-            {% endfor %}
+              <form method="post" action="{{ formAction }}" novalidate>
+                <input type="hidden" name="revision" value="{{ form.revision }}">
+                {% for field in [form.sbi, form.crn] %}
+                  {{ govukTextarea({
+                    id: field.key,
+                    name: field.key,
+                    value: field.value,
+                    rows: 10,
+                    classes: "app-allow-list-input",
+                    label: { text: field.label, classes: "govuk-label--s" },
+                    hint: { text: field.hint },
+                    errorMessage: { text: field.error } if field.error else none,
+                    attributes: {
+                      "data-allow-list-input": "",
+                      "data-count-target": field.key + "-hint"
+                    }
+                  }) }}
+                {% endfor %}
 
-            <div class="govuk-button-group">
-              {{ govukButton({ text: "Save allow list", preventDoubleClick: true }) }}
-              {{ govukButton({
-                text: "Reset changes",
-                href: resetHref,
-                classes: "govuk-button--secondary",
-                attributes: { "data-testid": "allow-list-reset" }
-              }) }}
+                <div class="govuk-button-group">
+                  {{ govukButton({ text: "Save allow list", preventDoubleClick: true }) }}
+                  {{ govukButton({
+                    text: "Reset changes",
+                    href: resetHref,
+                    classes: "govuk-button--secondary",
+                    attributes: { "data-testid": "allow-list-reset" }
+                  }) }}
             </div>
           </form>
+            </div>
+          </div>
         </div>
       </div>
     </div>
