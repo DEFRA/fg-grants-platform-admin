@@ -1,0 +1,32 @@
+@use 'govuk-frontend' as *;
+
+.app-windows-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  column-gap: govuk-spacing(4);
+
+  .govuk-link {
+    @include govuk-font($size: 19);
+  }
+}
+
+// The table scrolls inside this, not the whole page.
+.app-windows-scroll {
+  overflow-x: auto;
+}
+
+.app-windows-table {
+  min-width: 40em;
+
+  // A long name wraps, even a long word with no spaces, and is never cut off.
+  &__name {
+    min-width: 10em;
+    overflow-wrap: anywhere;
+  }
+
+  &__nowrap {
+    white-space: nowrap;
+  }
+}

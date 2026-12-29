@@ -56,44 +56,55 @@
               fieldset: { legend: { text: "Is this grant open or closed?", classes: "govuk-fieldset__legend--m" } },
               hint: { text: "Changes take effect when you save." },
               items: [
-                { value: "open", text: "Open", checked: settings.open === true },
-                { value: "closed", text: "Closed", checked: settings.open === false }
+                {
+                  value: "open",
+                  text: "Open",
+                  hint: { text: "People can apply during the windows below" },
+                  checked: settings.open === true
+                },
+                {
+                  value: "closed",
+                  text: "Closed",
+                  hint: { text: "Nobody can apply, even during an open window" },
+                  checked: settings.open === false
+                }
               ]
             }) }}
             {{ govukButton({ text: "Save changes", preventDoubleClick: true }) }}
           </form>
 
-          <h2 class="govuk-heading-m">Windows</h2>
-          {% if windowsSection.rows | length %}
-            <table class="govuk-table" data-testid="windows-table">
-              <caption class="govuk-table__caption govuk-visually-hidden">Windows</caption>
-              <thead class="govuk-table__head">
-                <tr class="govuk-table__row">
-                  <th scope="col" class="govuk-table__header">Window name</th>
-                  <th scope="col" class="govuk-table__header">Opens</th>
-                  <th scope="col" class="govuk-table__header">Closes</th>
-                  <th scope="col" class="govuk-table__header">Status</th>
-                  <th scope="col" class="govuk-table__header"><span class="govuk-visually-hidden">Actions</span></th>
-                </tr>
-              </thead>
-              <tbody class="govuk-table__body">
-                {% for row in windowsSection.rows %}
-                  <tr class="govuk-table__row">
-                    <td class="govuk-table__cell">{{ row.name }}</td>
-                    <td class="govuk-table__cell">{{ row.opens }}</td>
-                    <td class="govuk-table__cell">{{ row.closes }}</td>
-                    <td class="govuk-table__cell">{{ govukTag({ text: row.status, classes: "govuk-tag--" + row.statusColour }) }}</td>
-                    <td class="govuk-table__cell"><a class="govuk-link govuk-!-margin-right-3" href="{{ row.changeHref }}" data-testid="change-window-link">Change<span class="govuk-visually-hidden"> {{ row.name }}</span></a> <a class="govuk-link" href="{{ row.removeHref }}" data-testid="remove-window-link">Remove<span class="govuk-visually-hidden"> {{ row.name }}</span></a></td>
-                  </tr>
-                {% endfor %}
-              </tbody>
-            </table>
-          {% else %}
-            <p class="govuk-body" data-testid="no-windows">This grant has no windows.</p>
-          {% endif %}
-          <p class="govuk-body">
+          <div class="app-windows-heading">
+            <h2 class="govuk-heading-m" id="application-windows">Application windows</h2>
             <a class="govuk-link" href="{{ windowsSection.addHref }}" data-testid="add-window-link">Add a window</a>
-          </p>
+          </div>
+          {% if windowsSection.rows | length %}
+            <div class="app-windows-scroll" role="region" aria-labelledby="application-windows" tabindex="0" data-testid="windows-scroll">
+              <table class="govuk-table app-windows-table" data-testid="windows-table">
+                <thead class="govuk-table__head">
+                  <tr class="govuk-table__row">
+                    <th scope="col" class="govuk-table__header">Name</th>
+                    <th scope="col" class="govuk-table__header">Opens</th>
+                    <th scope="col" class="govuk-table__header">Closes</th>
+                    <th scope="col" class="govuk-table__header">Status</th>
+                    <th scope="col" class="govuk-table__header"><span class="govuk-visually-hidden">Actions</span></th>
+                  </tr>
+                </thead>
+                <tbody class="govuk-table__body">
+                  {% for row in windowsSection.rows %}
+                    <tr class="govuk-table__row">
+                      <td class="govuk-table__cell app-windows-table__name">{{ row.name }}</td>
+                      <td class="govuk-table__cell app-windows-table__nowrap">{{ row.opens }}</td>
+                      <td class="govuk-table__cell app-windows-table__nowrap">{{ row.closes }}</td>
+                      <td class="govuk-table__cell app-windows-table__nowrap">{{ govukTag({ text: row.status, classes: "govuk-tag--" + row.statusColour }) }}</td>
+                      <td class="govuk-table__cell app-windows-table__nowrap"><a class="govuk-link govuk-!-margin-right-3" href="{{ row.changeHref }}" data-testid="change-window-link">Change<span class="govuk-visually-hidden"> {{ row.name }}</span></a> <a class="govuk-link" href="{{ row.removeHref }}" data-testid="remove-window-link">Remove<span class="govuk-visually-hidden"> {{ row.name }}</span></a></td>
+                    </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+          {% else %}
+            <p class="govuk-body" data-testid="no-windows">No windows have been added, so there are no date restrictions. People can apply at any time while the grant is open.</p>
+          {% endif %}
         </div>
 
         <div class="govuk-tabs__panel" id="who-can-apply">

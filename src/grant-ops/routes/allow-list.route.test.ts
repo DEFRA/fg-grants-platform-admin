@@ -603,8 +603,6 @@ describe('allow-list administration access refusals', () => {
 
   test.each([
     ['GET', 404],
-    ['GET', 502],
-    ['GET', 503],
     ['POST', 404]
   ] as const)('%s preserves GAS %i', async (method, statusCode) => {
     const error = Boom.boomify(new Error('GAS failure'), { statusCode })
@@ -620,7 +618,7 @@ describe('allow-list administration access refusals', () => {
   })
 
   test.each([
-    ['GET', statusCodes.serviceUnavailable],
+    ['GET', statusCodes.internalServerError],
     ['POST', statusCodes.internalServerError]
   ] as const)(
     '%s keeps a GAS 503 naming another error code off the roles page',

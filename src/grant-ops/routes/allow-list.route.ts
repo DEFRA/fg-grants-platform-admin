@@ -23,7 +23,7 @@ import {
 import { toWindowsSection } from '../view-models/window-table.view-model.ts'
 import { toGasRevision } from '../view-models/settings-revision.view-model.ts'
 import {
-  respondToAdministrationFailure,
+  respondToSetupReadFailure,
   respondToSaveError,
   respondToSaveRefusal
 } from '../view-models/save-responses.view-model.ts'
@@ -76,7 +76,7 @@ export const viewAllowListRoute: ServerRoute = {
         toAllowListPage(code, view, { saved, activeTab, notice })
       )
     } catch (error) {
-      return respondToAdministrationFailure(h, error)
+      return respondToSetupReadFailure(request, h, code, error)
     }
   }
 }

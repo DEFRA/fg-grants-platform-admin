@@ -8,6 +8,7 @@ import {
   toGasRefusal
 } from '../use-cases/gas-refusal.ts'
 import {
+  describeReadFailure,
   describeSaveFailure,
   toSaveFailure
 } from '../use-cases/save-failure.ts'
@@ -24,6 +25,7 @@ import {
 } from './roles-unavailable-page.view-model.ts'
 import {
   saveFailedStatusCode,
+  toReadFailedPage,
   toSaveFailedPage
 } from './save-failed-page.view-model.ts'
 
@@ -134,6 +136,36 @@ export const respondToAdministrationFailure = (
   }
 
   throw error
+}
+
+/**
+ * A failed read of the Grant setup tab: no admin role is the no-permission
+ * page, and a failure that is not a refusal, a 5xx or no answer at all, is the
+ * service problem page. Any other refusal is as for any administration read.
+ */
+export const respondToSetupReadFailure = (
+  request: Request,
+  h: ResponseToolkit,
+  code: string,
+  error: unknown
+) => {
+  if (isCaseworkingRolesUnavailable(error)) {
+    return respondToAdministrationFailure(h, error)
+  }
+
+  const refusal = toGasRefusal(error)
+
+  if (refusal?.statusCode === forbidden) {
+    return respondToNoPermission(request, h)
+  }
+
+  if (refusal) {
+    return respondToAdministrationFailure(h, error)
+  }
+
+  request.logger.error(describeReadFailure(code, request.info.id, error))
+
+  return h.view('save-failed', toReadFailedPage()).code(saveFailedStatusCode)
 }
 
 /**
