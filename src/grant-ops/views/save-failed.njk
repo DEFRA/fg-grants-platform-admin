@@ -3,14 +3,14 @@
 {% block content %}
   <div class="govuk-grid-row">
     <div class="govuk-grid-column-two-thirds">
-      <h1 class="govuk-heading-l">Sorry, there is a problem with the service</h1>
-      {% if changesNotSaved %}
+      <h1 class="govuk-heading-l">{{ pageTitle }}</h1>
+      {% if saveFailed %}
         <p class="govuk-body">Your changes have not been saved.</p>
       {% endif %}
       <p class="govuk-body">Try again later.</p>
-      {% if backHref %}
+      {% if saveFailed %}
         <p class="govuk-body">
-          <a class="govuk-link" href="{{ backHref }}" data-testid="save-failed-back">{{ backText }}</a>
+          <a class="govuk-link" href="{{ saveFailed.backHref }}" data-testid="save-failed-back">{{ saveFailed.backText }}</a>
         </p>
       {% endif %}
     </div>

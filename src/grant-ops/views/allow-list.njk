@@ -56,18 +56,8 @@
               fieldset: { legend: { text: "Is this grant open or closed?", classes: "govuk-fieldset__legend--m" } },
               hint: { text: "Changes take effect when you save." },
               items: [
-                {
-                  value: "open",
-                  text: "Open",
-                  hint: { text: "People can apply during the windows below" },
-                  checked: settings.open === true
-                },
-                {
-                  value: "closed",
-                  text: "Closed",
-                  hint: { text: "Nobody can apply, even during an open window" },
-                  checked: settings.open === false
-                }
+                { value: "open", text: "Open", checked: settings.open === true },
+                { value: "closed", text: "Closed", checked: settings.open === false }
               ]
             }) }}
             {{ govukButton({ text: "Save changes", preventDoubleClick: true }) }}
@@ -80,6 +70,7 @@
           {% if windowsSection.rows | length %}
             <div class="app-windows-scroll" role="region" aria-labelledby="application-windows" tabindex="0" data-testid="windows-scroll">
               <table class="govuk-table app-windows-table" data-testid="windows-table">
+                <caption class="govuk-table__caption govuk-visually-hidden">Application windows</caption>
                 <thead class="govuk-table__head">
                   <tr class="govuk-table__row">
                     <th scope="col" class="govuk-table__header">Name</th>

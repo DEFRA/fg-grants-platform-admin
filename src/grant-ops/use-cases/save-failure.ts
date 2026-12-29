@@ -18,17 +18,11 @@ export const toSaveFailure = (refusal: GasRefusal): SaveFailure => {
   return 'other'
 }
 
-export const describeReadFailure = (
-  grantCode: string,
-  reference: string,
-  error: unknown
-) =>
-  `Grant setup read failed (reference ${reference}) for grant ${grantCode}: ${describeError(error)}`
-
 /** Only the name and message: the error can carry what the admin typed. */
-export const describeSaveFailure = (
+export const describeSettingsFailure = (
+  action: 'save' | 'read',
   grantCode: string,
   reference: string,
   error: unknown
 ) =>
-  `Grant settings save failed (reference ${reference}) for grant ${grantCode}: ${describeError(error)}`
+  `Grant settings ${action} failed (reference ${reference}) for grant ${grantCode}: ${describeError(error)}`

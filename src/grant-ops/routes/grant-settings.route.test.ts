@@ -270,19 +270,20 @@ const longName = `${'W'.repeat(60)} ${'x'.repeat(39)}`
 const aWindow = (id: string, name: string, status: string, times = {}) => ({
   id,
   name,
-  opensAt: '2026-06-01T08:00:00Z',
-  closesAt: '2026-09-01T00:00:00Z',
+  opensAt: '2026-06-01T08:00:00.000Z',
+  closesAt: '2026-09-01T00:00:00.000Z',
   status,
   ...times
 })
-const withWindows = (windows: object[]) =>
+const withSettings = (settings: object) =>
   vi
     .mocked(getFromGas)
     .mockImplementation(async (path) =>
       path.endsWith('/settings')
-        ? { grantCode: 'woodland', open: true, revision: 7, windows }
+        ? { grantCode: 'woodland', open: true, revision: 7, ...settings }
         : { ...allowList, revision: 7 }
     )
+const withWindows = (windows: object[]) => withSettings({ windows })
 const settingsFailure = (error: Error) =>
   vi
     .mocked(getFromGas)
@@ -291,8 +292,10 @@ const settingsFailure = (error: Error) =>
         ? Promise.reject(error)
         : { ...allowList, revision: 5 }
     )
-const gasError = (statusCode: number) =>
-  Boom.boomify(new Error('GAS'), { statusCode })
+const gasRefusal = (statusCode: number, errorCode?: string) =>
+  Object.assign(Boom.boomify(new Error('refused'), { statusCode }), {
+    data: { payload: { message: 'refused', errorCode } }
+  })
 
 describe('Application windows on Grant setup', () => {
   test('sits below the open or closed question, with Add a window beside its heading', async () => {
@@ -321,20 +324,15 @@ describe('Application windows on Grant setup', () => {
     ).toHaveLength(1)
   })
 
-  test('explains what Open and Closed mean for the windows', async () => {
-    const $ = load((await get()).payload)
-    expect($('#grant-status-item-hint').text().trim()).toBe(
-      'People can apply during the windows below'
-    )
-    expect($('#grant-status-2-item-hint').text().trim()).toBe(
-      'Nobody can apply, even during an open window'
-    )
-  })
-
   test('lists every window in the order GAS gave, in UK time, with no paging or limit', async () => {
+    const week = 7 * 24 * 60 * 60 * 1000
+    const start = Date.parse('2026-01-01T08:00:00.000Z')
     const many = Array.from({ length: 30 }, (_, i) =>
       aWindow(`w${i}`, `Window ${i}`, 'ended', {
-        opensAt: `2026-0${(i % 9) + 1}-01T08:00:00Z`
+        opensAt: new Date(start + i * week).toISOString(),
+        closesAt: new Date(
+          start + i * week + 3 * 24 * 60 * 60 * 1000
+        ).toISOString()
       })
     )
     withWindows(many)
@@ -349,7 +347,7 @@ describe('Application windows on Grant setup', () => {
         .map((_i, cell) => $(cell).text().trim())
         .get()
         .slice(0, 3)
-    ).toEqual(['Window 0', '1 January 2026, 8am', '1 September 2026, 1am'])
+    ).toEqual(['Window 0', '1 January 2026, 8am', '4 January 2026, 8am'])
     expect($('.govuk-pagination, [data-module="show-more"]')).toHaveLength(0)
   })
 
@@ -422,10 +420,13 @@ describe('Application windows on Grant setup', () => {
     }
   )
 
-  test.each([[[]], [undefined]])(
-    'says there are no date restrictions when there are no windows (%j)',
-    async (windows) => {
-      withWindows(windows ?? [])
+  test.each([
+    ['an empty list', { windows: [] }],
+    ['no list at all', {}]
+  ])(
+    'says there are no date restrictions when GAS sends %s',
+    async (_name, settings) => {
+      withSettings(settings)
       const $ = load((await get()).payload)
       expect($('[data-testid="no-windows"]').text()).toBe(
         'No windows have been added, so there are no date restrictions. People can apply at any time while the grant is open.'
@@ -503,7 +504,7 @@ describe('Application windows on Grant setup', () => {
   test.each([500, 502, 503, 504])(
     'shows the service problem page when GAS answers %i',
     async (statusCode) => {
-      settingsFailure(gasError(statusCode))
+      settingsFailure(gasRefusal(statusCode))
       const response = await get()
       expect(response.statusCode).toBe(500)
       expect(response.payload).toContain(
@@ -522,7 +523,7 @@ describe('Application windows on Grant setup', () => {
   })
 
   test('shows the no-permission page without the admin role', async () => {
-    settingsFailure(gasError(403))
+    settingsFailure(gasRefusal(403))
     const response = await get()
     expect(response.statusCode).toBe(403)
     expect(response.payload).toContain(
@@ -533,10 +534,6 @@ describe('Application windows on Grant setup', () => {
 })
 
 describe('Saving grant settings safely', () => {
-  const gasRefusal = (statusCode: number, errorCode?: string) =>
-    Object.assign(Boom.boomify(new Error('refused'), { statusCode }), {
-      data: { payload: { message: 'refused', errorCode } }
-    })
   const changed = () => gasRefusal(409, 'GRANT_SETTINGS_CHANGED')
   const cookieOf = (response: { headers: Record<string, unknown> }) =>
     (response.headers['set-cookie'] as unknown as string[])[0].split(';')[0]

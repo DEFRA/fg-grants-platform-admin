@@ -8,8 +8,7 @@ import {
   toGasRefusal
 } from '../use-cases/gas-refusal.ts'
 import {
-  describeReadFailure,
-  describeSaveFailure,
+  describeSettingsFailure,
   toSaveFailure
 } from '../use-cases/save-failure.ts'
 import { noPermissionPage } from './no-permission-page.view-model.ts'
@@ -42,7 +41,9 @@ export const respondToServiceProblem = async (
   code: string,
   error: unknown
 ) => {
-  request.logger.error(describeSaveFailure(code, request.info.id, error))
+  request.logger.error(
+    describeSettingsFailure('save', code, request.info.id, error)
+  )
 
   return h
     .view(
@@ -139,36 +140,6 @@ export const respondToAdministrationFailure = (
 }
 
 /**
- * A failed read of the Grant setup tab: no admin role is the no-permission
- * page, and a failure that is not a refusal, a 5xx or no answer at all, is the
- * service problem page. Any other refusal is as for any administration read.
- */
-export const respondToSetupReadFailure = (
-  request: Request,
-  h: ResponseToolkit,
-  code: string,
-  error: unknown
-) => {
-  if (isCaseworkingRolesUnavailable(error)) {
-    return respondToAdministrationFailure(h, error)
-  }
-
-  const refusal = toGasRefusal(error)
-
-  if (refusal?.statusCode === forbidden) {
-    return respondToNoPermission(request, h)
-  }
-
-  if (refusal) {
-    return respondToAdministrationFailure(h, error)
-  }
-
-  request.logger.error(describeReadFailure(code, request.info.id, error))
-
-  return h.view('save-failed', toReadFailedPage()).code(saveFailedStatusCode)
-}
-
-/**
  * A failed read of one window: gone is "Page not found", no admin role is the
  * no-permission page, and anything else is as for any administration read.
  */
@@ -186,4 +157,26 @@ export const respondToWindowReadFailure = (
   return status === forbidden
     ? respondToNoPermission(request, h)
     : respondToAdministrationFailure(h, error)
+}
+
+/**
+ * A failed read of the Grant setup tab: a refusal, or GAS unable to tell the
+ * roles, is as for any read of a window; a 5xx, or no answer at all, is the
+ * service problem page. The grant's name is not looked up, as GAS is what failed.
+ */
+export const respondToSetupReadFailure = (
+  request: Request,
+  h: ResponseToolkit,
+  code: string,
+  error: unknown
+) => {
+  if (toGasRefusal(error) || isCaseworkingRolesUnavailable(error)) {
+    return respondToWindowReadFailure(request, h, error)
+  }
+
+  request.logger.error(
+    describeSettingsFailure('read', code, request.info.id, error)
+  )
+
+  return h.view('save-failed', toReadFailedPage()).code(saveFailedStatusCode)
 }
