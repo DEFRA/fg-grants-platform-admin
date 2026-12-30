@@ -64,6 +64,9 @@ beforeEach(() => {
 })
 afterAll(async () => server.stop())
 
+const cookieOf = (response: { headers: Record<string, unknown> }) =>
+  (response.headers['set-cookie'] as unknown as string[])[0].split(';')[0]
+
 const get = (cookie?: string) =>
   server.inject({
     method: 'GET',
@@ -101,6 +104,56 @@ describe('Grant setup', () => {
     expect($('#who-can-apply input[name="revision"]').val()).toBe('5')
     expect($('title').text()).toContain('Grant setup')
   })
+  test('explains each option with its hint', async () => {
+    const $ = load((await get()).payload)
+    const hintOf = (value: string) =>
+      $(`#grant-setup input[value="${value}"]`)
+        .closest('.govuk-radios__item')
+        .find('.govuk-hint')
+        .text()
+        .trim()
+    expect(hintOf('open')).toBe('People can apply during the windows below')
+    expect(hintOf('closed')).toBe(
+      'Nobody can apply, even during an open window'
+    )
+  })
+
+  test('shows the status, its hints and the windows from one settings response', async () => {
+    withWindows([aWindow('a1', 'Round 1 applications', 'open')])
+    const $ = load((await get()).payload)
+    expect($('#grant-setup input[value="open"]').attr('checked')).toBeDefined()
+    expect($('#grant-setup .govuk-hint').text()).toContain(
+      'People can apply during the windows below'
+    )
+    expect($('[data-testid="windows-table"]').text()).toContain(
+      'Round 1 applications'
+    )
+    expect(
+      vi
+        .mocked(getFromGas)
+        .mock.calls.filter(([path]) => path.endsWith('/settings'))
+    ).toHaveLength(1)
+  })
+
+  test.each([
+    ['open', 'closed'],
+    ['closed', 'open']
+  ])(
+    'changing the status from %s to %s sends only open and the revision, then returns to Grant setup',
+    async (from, to) => {
+      open = from === 'open'
+      const response = await post({ status: to, revision: String(revision) })
+      expect(putToGas).toHaveBeenCalledWith(
+        '/grant-admin/grants/woodland/settings',
+        expect.objectContaining({
+          payload: { open: to === 'open', revision: 5 }
+        })
+      )
+      expect(response.statusCode).toBe(303)
+      expect(response.headers.location).toBe(url)
+    }
+  )
+
   test('saves the selection as the signed-in operator and returns to Grant setup', async () => {
     let actor = {}
     vi.mocked(putToGas).mockImplementation(async (_path, options) => {
@@ -535,9 +588,6 @@ describe('Application windows on Grant setup', () => {
 
 describe('Saving grant settings safely', () => {
   const changed = () => gasRefusal(409, 'GRANT_SETTINGS_CHANGED')
-  const cookieOf = (response: { headers: Record<string, unknown> }) =>
-    (response.headers['set-cookie'] as unknown as string[])[0].split(';')[0]
-
   const postAllowList = (payload: object) =>
     server.inject({ method: 'POST', url, auth, payload, headers: sameOrigin })
 
