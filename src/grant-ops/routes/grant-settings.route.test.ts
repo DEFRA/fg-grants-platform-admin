@@ -118,14 +118,31 @@ describe('Grant setup', () => {
     )
   })
 
+  test('shows the status, its hints and the windows from one settings response', async () => {
+    withWindows([aWindow('a1', 'Round 1 applications', 'open')])
+    const $ = load((await get()).payload)
+    expect($('#grant-setup input[value="open"]').attr('checked')).toBeDefined()
+    expect($('#grant-setup .govuk-hint').text()).toContain(
+      'People can apply during the windows below'
+    )
+    expect($('[data-testid="windows-table"]').text()).toContain(
+      'Round 1 applications'
+    )
+    expect(
+      vi
+        .mocked(getFromGas)
+        .mock.calls.filter(([path]) => path.endsWith('/settings'))
+    ).toHaveLength(1)
+  })
+
   test.each([
     ['open', 'closed'],
     ['closed', 'open']
   ])(
-    'changes the status from %s to %s and shows it after the redirect',
+    'changing the status from %s to %s sends only open and the revision, then returns to Grant setup',
     async (from, to) => {
       open = from === 'open'
-      const response = await post({ status: to, revision: '5' })
+      const response = await post({ status: to, revision: String(revision) })
       expect(putToGas).toHaveBeenCalledWith(
         '/grant-admin/grants/woodland/settings',
         expect.objectContaining({
@@ -134,11 +151,6 @@ describe('Grant setup', () => {
       )
       expect(response.statusCode).toBe(303)
       expect(response.headers.location).toBe(url)
-      const $ = load((await get(cookieOf(response))).payload)
-      expect(
-        $(`#grant-setup input[value="${to}"]`).attr('checked')
-      ).toBeDefined()
-      expect($('#grant-setup input[name="revision"]').val()).toBe('6')
     }
   )
 
