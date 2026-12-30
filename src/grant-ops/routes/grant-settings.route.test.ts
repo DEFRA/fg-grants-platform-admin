@@ -101,6 +101,45 @@ describe('Grant setup', () => {
     expect($('#who-can-apply input[name="revision"]').val()).toBe('5')
     expect($('title').text()).toContain('Grant setup')
   })
+  test('explains each option with its hint', async () => {
+    const $ = load((await get()).payload)
+    const hintOf = (value: string) =>
+      $(`#grant-setup input[value="${value}"]`)
+        .closest('.govuk-radios__item')
+        .find('.govuk-hint')
+        .text()
+        .trim()
+    expect(hintOf('open')).toBe('People can apply during the windows below')
+    expect(hintOf('closed')).toBe(
+      'Nobody can apply, even during an open window'
+    )
+  })
+
+  test.each([
+    ['open', 'closed', false],
+    ['closed', 'open', true]
+  ])(
+    'changes the status from %s to %s and shows it after the redirect',
+    async (from, to, toOpen) => {
+      open = from === 'open'
+      const response = await post({ status: to, revision: '5' })
+      expect(putToGas).toHaveBeenCalledWith(
+        '/grant-admin/grants/woodland/settings',
+        expect.objectContaining({ payload: { open: toOpen, revision: 5 } })
+      )
+      expect(response.statusCode).toBe(303)
+      expect(response.headers.location).toBe(url)
+      const cookie = (
+        response.headers['set-cookie'] as unknown as string[]
+      )[0].split(';')[0]
+      const $ = load((await get(cookie)).payload)
+      expect(
+        $(`#grant-setup input[value="${to}"]`).attr('checked')
+      ).toBeDefined()
+      expect($('#grant-setup input[name="revision"]').val()).toBe('6')
+    }
+  )
+
   test('saves the selection as the signed-in operator and returns to Grant setup', async () => {
     let actor = {}
     vi.mocked(putToGas).mockImplementation(async (_path, options) => {
