@@ -64,6 +64,9 @@ beforeEach(() => {
 })
 afterAll(async () => server.stop())
 
+const cookieOf = (response: { headers: Record<string, unknown> }) =>
+  (response.headers['set-cookie'] as unknown as string[])[0].split(';')[0]
+
 const get = (cookie?: string) =>
   server.inject({
     method: 'GET',
@@ -116,23 +119,22 @@ describe('Grant setup', () => {
   })
 
   test.each([
-    ['open', 'closed', false],
-    ['closed', 'open', true]
+    ['open', 'closed'],
+    ['closed', 'open']
   ])(
     'changes the status from %s to %s and shows it after the redirect',
-    async (from, to, toOpen) => {
+    async (from, to) => {
       open = from === 'open'
       const response = await post({ status: to, revision: '5' })
       expect(putToGas).toHaveBeenCalledWith(
         '/grant-admin/grants/woodland/settings',
-        expect.objectContaining({ payload: { open: toOpen, revision: 5 } })
+        expect.objectContaining({
+          payload: { open: to === 'open', revision: 5 }
+        })
       )
       expect(response.statusCode).toBe(303)
       expect(response.headers.location).toBe(url)
-      const cookie = (
-        response.headers['set-cookie'] as unknown as string[]
-      )[0].split(';')[0]
-      const $ = load((await get(cookie)).payload)
+      const $ = load((await get(cookieOf(response))).payload)
       expect(
         $(`#grant-setup input[value="${to}"]`).attr('checked')
       ).toBeDefined()
@@ -574,9 +576,6 @@ describe('Application windows on Grant setup', () => {
 
 describe('Saving grant settings safely', () => {
   const changed = () => gasRefusal(409, 'GRANT_SETTINGS_CHANGED')
-  const cookieOf = (response: { headers: Record<string, unknown> }) =>
-    (response.headers['set-cookie'] as unknown as string[])[0].split(';')[0]
-
   const postAllowList = (payload: object) =>
     server.inject({ method: 'POST', url, auth, payload, headers: sameOrigin })
 
