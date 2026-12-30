@@ -197,7 +197,9 @@ describe('addWindowRoute', () => {
 
   test('says when a grant has no windows', async () => {
     const $ = load((await get(adminUrl)).payload)
-    expect($('[data-testid="no-windows"]').text()).toContain('no windows')
+    expect($('[data-testid="no-windows"]').text()).toContain(
+      'No windows have been added'
+    )
   })
 
   test.each([

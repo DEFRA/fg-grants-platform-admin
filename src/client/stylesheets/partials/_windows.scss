@@ -1,0 +1,43 @@
+@use 'govuk-frontend' as *;
+
+.app-windows-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  column-gap: govuk-spacing(4);
+
+  .govuk-link {
+    @include govuk-font($size: 19);
+  }
+}
+
+// The table scrolls inside this, not the whole page.
+.app-windows-scroll {
+  overflow-x: auto;
+}
+
+.app-windows-table {
+  min-width: 40em;
+
+  // Narrower gaps than GOV.UK's default, so all five columns fit the tab.
+  .govuk-table__header,
+  .govuk-table__cell {
+    padding-right: govuk-spacing(2);
+  }
+
+  // A long name wraps, even a long word with no spaces, and is never cut off.
+  &__name {
+    min-width: 10em;
+    overflow-wrap: anywhere;
+  }
+
+  &__nowrap {
+    white-space: nowrap;
+  }
+}
+
+// A banner naming a window wraps a long name instead of running out of the box.
+.govuk-notification-banner__heading {
+  overflow-wrap: anywhere;
+}

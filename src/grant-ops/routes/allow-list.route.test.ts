@@ -603,8 +603,6 @@ describe('allow-list administration access refusals', () => {
 
   test.each([
     ['GET', 404],
-    ['GET', 502],
-    ['GET', 503],
     ['POST', 404]
   ] as const)('%s preserves GAS %i', async (method, statusCode) => {
     const error = Boom.boomify(new Error('GAS failure'), { statusCode })
@@ -619,22 +617,35 @@ describe('allow-list administration access refusals', () => {
     ).not.toContain(unavailable)
   })
 
-  test.each([
-    ['GET', statusCodes.serviceUnavailable],
-    ['POST', statusCodes.internalServerError]
-  ] as const)(
+  test.each(['GET', 'POST'] as const)(
     '%s keeps a GAS 503 naming another error code off the roles page',
-    async (method, statusCode) => {
+    async (method) => {
       const error = gasError(503, { errorCode: 'CONFIGURATION_UNAVAILABLE' })
       vi.mocked(getGrantAllowList).mockRejectedValue(error)
       vi.mocked(replaceGrantAllowList).mockRejectedValue(error)
 
       const response = await request(method)
 
-      expect(response.statusCode).toBe(statusCode)
+      expect(response.statusCode).toBe(statusCodes.internalServerError)
       expect(
         load(response.result as unknown as string)('body').text()
       ).not.toContain(unavailable)
+    }
+  )
+
+  test.each([502, 503])(
+    'GET shows the service problem page, not the status, when reading the list gets a GAS %i',
+    async (statusCode) => {
+      vi.mocked(getGrantAllowList).mockRejectedValue(
+        Boom.boomify(new Error('GAS failure'), { statusCode })
+      )
+
+      const response = await request('GET')
+
+      expect(response.statusCode).toBe(statusCodes.internalServerError)
+      expect(load(response.result as unknown as string)('h1').text()).toContain(
+        'Sorry, there is a problem with the service'
+      )
     }
   )
 

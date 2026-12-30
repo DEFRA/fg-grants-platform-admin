@@ -8,7 +8,7 @@ import {
   toGasRefusal
 } from '../use-cases/gas-refusal.ts'
 import {
-  describeSaveFailure,
+  describeSettingsFailure,
   toSaveFailure
 } from '../use-cases/save-failure.ts'
 import { noPermissionPage } from './no-permission-page.view-model.ts'
@@ -24,6 +24,7 @@ import {
 } from './roles-unavailable-page.view-model.ts'
 import {
   saveFailedStatusCode,
+  toReadFailedPage,
   toSaveFailedPage
 } from './save-failed-page.view-model.ts'
 
@@ -40,7 +41,9 @@ export const respondToServiceProblem = async (
   code: string,
   error: unknown
 ) => {
-  request.logger.error(describeSaveFailure(code, request.info.id, error))
+  request.logger.error(
+    describeSettingsFailure('save', code, request.info.id, error)
+  )
 
   return h
     .view(
@@ -154,4 +157,26 @@ export const respondToWindowReadFailure = (
   return status === forbidden
     ? respondToNoPermission(request, h)
     : respondToAdministrationFailure(h, error)
+}
+
+/**
+ * A failed read of the Grant setup tab: a refusal, or GAS unable to tell the
+ * roles, is as for any read of a window; a 5xx, or no answer at all, is the
+ * service problem page. The grant's name is not looked up, as GAS is what failed.
+ */
+export const respondToSetupReadFailure = (
+  request: Request,
+  h: ResponseToolkit,
+  code: string,
+  error: unknown
+) => {
+  if (toGasRefusal(error) || isCaseworkingRolesUnavailable(error)) {
+    return respondToWindowReadFailure(request, h, error)
+  }
+
+  request.logger.error(
+    describeSettingsFailure('read', code, request.info.id, error)
+  )
+
+  return h.view('save-failed', toReadFailedPage()).code(saveFailedStatusCode)
 }
